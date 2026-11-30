@@ -1,18 +1,20 @@
-#!/bin/bash
-# --- JOSIE-CORE: PRO-TIER DEPLOYMENT ---
-TARGET_IP="100.66.159.200"
-PORT="42015"
+#!/usr/bin/env bash
+# Downloads Shizuku and aShell into ./apks and installs them. Env: TARGET_IP (required), ADB_PORT (default 42015)
+HERE="$(cd "$(dirname "$0")" && pwd)"
+. "$HERE/lib/josie_common.sh"
+require_env TARGET_IP
+need adb; need curl
+SERIAL="$TARGET_IP:${ADB_PORT:-42015}"
+mkdir -p "$HERE/apks"
 
-echo "[1/2] Fetching Shizuku & aShell..."
-# Downloading the latest stable releases
-curl -L "https://github.com/RikkaApps/Shizuku/releases/download/v13.5.4/shizuku-v13.5.4-release.apk" -o shizuku.apk
-curl -L "https://github.com/pujie92/aShell/releases/download/v1.2.1/aShell-v1.2.1.apk" -o ashell.apk
+log "[1/2] Downloading Shizuku and aShell"
+curl -fL --retry 3 "https://github.com/RikkaApps/Shizuku/releases/download/v13.5.4/shizuku-v13.5.4-release.apk" -o "$HERE/apks/shizuku.apk" || die "Shizuku download failed"
+curl -fL --retry 3 "https://github.com/pujie92/aShell/releases/download/v1.2.1/aShell-v1.2.1.apk" -o "$HERE/apks/ashell.apk" || die "aShell download failed"
+( cd "$HERE/apks" && sha256sum *.apk ) | tee "$HERE/apks/checksums.txt"
+log "Compare these hashes with the release pages before trusting them."
 
-echo "[2/2] Injecting into Monolith..."
-adb connect $TARGET_IP:$PORT
-adb install -r shizuku.apk
-adb install -r ashell.apk
-
-# Cleanup
-rm *.apk
-echo "[SUCCESS] Shizuku and aShell are live. No more noise."
+log "[2/2] Installing on $SERIAL"
+adb connect "$SERIAL" || die "adb connect failed"
+adb -s "$SERIAL" install -r "$HERE/apks/shizuku.apk"
+adb -s "$SERIAL" install -r "$HERE/apks/ashell.apk"
+log "Done."

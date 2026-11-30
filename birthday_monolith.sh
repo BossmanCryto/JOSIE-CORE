@@ -1,22 +1,25 @@
-#!/bin/bash
-# --- JOSIE-CORE: THE BIRTHDAY MONOLITH (V22-FINAL) ---
-TARGET_IP="100.66.159.200"
+#!/usr/bin/env bash
+# Installs Shizuku and aShell from APKs in ./apks and sets display density.
+# Env: TARGET_IP (required), ADB_PORT (default 42015), DPI (default 384), DISABLE_GOOGLE_AS=1 (opt-in)
+HERE="$(cd "$(dirname "$0")" && pwd)"
+. "$HERE/lib/josie_common.sh"
+require_env TARGET_IP
+need adb
+SERIAL="$TARGET_IP:${ADB_PORT:-42015}"
+DPI="${DPI:-384}"
 
-echo "[1/3] PURGING THE OLD SYSTEM..."
-# Force clear APT and PIP noise one last time
-rm -rf /var/lib/apt/lists/*
-pip install --break-system-packages -q firecrawl-py > /dev/null 2>&1
+log "[1/3] Connecting to $SERIAL"
+adb connect "$SERIAL" || die "adb connect failed"
 
-echo "[2/3] INJECTING PRO-TIER TOOLS..."
-adb connect $TARGET_IP:42015
-# Pushing the clean, multi-tab terminal & permission engine
-adb install -r shizuku.apk > /dev/null 2>&1
-adb install -r ashell.apk > /dev/null 2>&1
+log "[2/3] Installing APKs from $HERE/apks"
+for a in shizuku ashell; do
+  f="$HERE/apks/$a.apk"
+  if [ -f "$f" ]; then adb -s "$SERIAL" install -r "$f" || log "WARN: $a install failed"
+  else log "WARN: $f missing (run deploy_pro_tools.sh first)"; fi
+done
 
-echo "[3/3] ACTIVATING SOVEREIGNTY..."
-# Locking 384 DPI and sending the system-wide notification
-adb shell "wm density 384"
-adb shell "pm disable-user --user 0 com.google.android.as"
-adb shell "cmd notification post -t 'JOSIE-CORE' 'BIRTHDAY' 'Monolith Active: System Reborn at 384 DPI'"
-
-echo "[SUCCESS] The system is now a self-contained monolith."
+log "[3/3] Display density $DPI"
+adb -s "$SERIAL" shell wm density "$DPI"
+[ "${DISABLE_GOOGLE_AS:-0}" = "1" ] && adb -s "$SERIAL" shell pm disable-user --user 0 com.google.android.as
+adb -s "$SERIAL" shell cmd notification post -t JOSIE-CORE BIRTHDAY "Monolith active at ${DPI} dpi"
+log "Done."
