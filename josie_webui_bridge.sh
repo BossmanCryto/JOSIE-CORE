@@ -2,6 +2,8 @@
 # --- JOSIE-CORE: ABSOLUTE MONOLITH (PERFECT-SYNC) ---
 TARGET_IP="100.66.159.200"
 
+: "${FIRECRAWL_API_KEY:?Set FIRECRAWL_API_KEY in your environment first}"
+
 echo "[1/4] SELF-HEALING ENVIRONMENT..."
 # Force install firecrawl and ensure dependencies are met
 pip install --break-system-packages -q firecrawl-py google-generativeai
@@ -20,7 +22,7 @@ python3 << 'PYEOF'
 import os
 try:
     from firecrawl import FirecrawlApp
-    app = FirecrawlApp(api_key="fc-42478c3e37e44d86ad5d6a3c94c5628b")
+    app = FirecrawlApp(api_key=os.environ["FIRECRAWL_API_KEY"])
     print("[SCRAPE] Mapping Open WebUI Explore links...")
     # Map the domain to find all functional endpoints
     map_result = app.map_url('https://openwebui.com/explore')
