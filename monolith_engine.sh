@@ -1,7 +1,7 @@
 #!/bin/bash
 # --- JOSIE-CORE: UNIFIED MONOLITH ENGINE (CRAX-V22 PROTOCOL) ---
 TARGET_IP="100.66.159.200"
-FC_KEY="fc-42478c3e37e44d86ad5d6a3c94c5628b"
+FC_KEY="${FIRECRAWL_API_KEY:?Set FIRECRAWL_API_KEY in your environment first}"
 
 echo "[1/4] STABILIZING DEBIAN & INJECTING FIRECRAWL..."
 # Fix APT headers and install dependencies
