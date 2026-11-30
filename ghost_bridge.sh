@@ -1,31 +1,21 @@
-#!/bin/bash
-# --- JOSIE-CORE: AUTONOMOUS GHOST-SHELL BRIDGE ---
-# Target: Your Phone's Internal VPN IP (Assigned by your GCP VPN)
-PHONE_IP="10.10.10.1" 
-PORT="5555"
+#!/usr/bin/env bash
+# JOSIE-CORE ghost-shell reconnect loop. Env: PHONE_IP (default 10.10.10.1), PORT (default 5555), INTERVAL (default 30)
+PHONE_IP="${PHONE_IP:-10.10.10.1}"
+PORT="${PORT:-5555}"
+INTERVAL="${INTERVAL:-30}"
+SERIAL="$PHONE_IP:$PORT"
+command -v adb >/dev/null 2>&1 || { echo "adb not installed"; exit 1; }
+trap 'echo; echo "[STOP] bridge stopped"; exit 0' INT TERM
 
-echo "[STARTING] JOSIE-CORE Autonomous Bridge..."
-
+echo "[START] JOSIE-CORE bridge -> $SERIAL"
 while true; do
-    # 1. Check if the device is already 'online' in ADB
-    CHECK_DEVICE=$(adb devices | grep "$PHONE_IP:$PORT")
-
-    if [[ -z "$CHECK_DEVICE" ]]; then
-        echo "[RECONNECT] Link lost. Attempting Ghost-Shell handshake..."
-        
-        # 2. Attempt to connect
-        adb connect "$PHONE_IP:$PORT"
-        
-        # 3. Verify success
-        sleep 2
-        STATUS=$(adb get-state 2>&1)
-        if [[ "$STATUS" == "device" ]]; then
-            echo "[SUCCESS] Ghost-Shell persistent. Link active."
-            # Trigger your automation start here
-        fi
+  if ! adb devices | grep -q "^$SERIAL[[:space:]]*device"; then
+    echo "[RECONNECT] link lost, connecting..."
+    adb connect "$SERIAL" >/dev/null 2>&1
+    sleep 2
+    if [ "$(adb -s "$SERIAL" get-state 2>/dev/null)" = "device" ]; then
+      echo "[OK] link active"
     fi
-
-    # 4. Wait 30 seconds before next heartbeat check
-    sleep 30
+  fi
+  sleep "$INTERVAL"
 done
-
