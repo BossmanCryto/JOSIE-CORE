@@ -10,7 +10,7 @@ MANIFEST = {
     "name": "josie-settings-agent",
     "displayName": "JOSIE Settings Agent",
     "description": "Inspect and repair selected VS Code settings with rollback.",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "publisher": "josie-local",
     "engines": {"vscode": "^1.90.0"},
     "categories": ["Other"],
@@ -36,8 +36,6 @@ JS = r"""
 const vscode = require('vscode');
 const profiles = {
   overlay: {
-    'accessibility.hideAccessibleView': true,
-    'accessibility.accessibleView.closeOnKeyPress': true,
     'terminal.integrated.accessibleViewFocusOnCommandExecution': false
   },
   lightweight: {
@@ -263,7 +261,7 @@ const api = {
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--output", type=pathlib.Path, default=pathlib.Path.home()/".josie"/"josie-settings-agent-0.3.0.vsix")
+    p.add_argument("--output", type=pathlib.Path, default=pathlib.Path.home()/".josie"/"josie-settings-agent-0.3.1.vsix")
     p.add_argument("--self-test", action="store_true")
     a = p.parse_args()
     with tempfile.TemporaryDirectory(prefix="josie-settings-") as td:
