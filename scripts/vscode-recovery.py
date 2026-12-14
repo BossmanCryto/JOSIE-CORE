@@ -54,8 +54,8 @@ SETTINGS = {
         "**/__pycache__": True
     }
 }
-BROWSER_SETTINGS = {"accessibility.accessibleView.closeOnKeyPress": True}
-OBSOLETE = ("accessibility.hideAccessibleView",)
+BROWSER_SETTINGS = {"terminal.integrated.accessibleViewFocusOnCommandExecution": False}
+OBSOLETE = ()
 TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|//[^\r\n]*|/\*[\s\S]*?\*/')
 COMMA = re.compile(r'"(?:\\.|[^"\\])*"|,(?=\s*[}\]])')
 
@@ -161,7 +161,7 @@ def self_test():
         assert obj["custom"] == "https://example.com"
         assert obj["files.watcherExclude"]["custom"] is True
         assert obj["editor.accessibilitySupport"] == "auto"
-        assert "accessibility.hideAccessibleView" not in obj
+        assert obj["accessibility.hideAccessibleView"] is True
         assert apply(root, base / "backups") is None
         restore(root, backup)
         assert path.read_bytes() == original
