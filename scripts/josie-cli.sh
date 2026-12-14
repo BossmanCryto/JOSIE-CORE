@@ -74,7 +74,7 @@ tools={}
 required={"bash","git","python3","node","npm","npx","curl","ssh"}
 for name in sorted(required|{"gh","jq","java","javac","tmux","code","docker","brew","swift","xcodebuild"}):
     path=shutil.which(name)
-    args=[name,"-V" if name=="ssh" else "-version" if name in ("java","javac","xcodebuild") else "--version"]
+    args=[name,"-V" if name in ("ssh","tmux") else "-version" if name in ("java","javac","xcodebuild") else "--version"]
     result=run(args) if path else {"status":"missing","version":None}
     tools[name]={"required":name in required,**result}
 if tools["node"]["status"]=="ok":
