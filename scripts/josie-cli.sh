@@ -20,7 +20,7 @@ case "${1:-help}" in
 esac
 case "${1:-help}" in
   help|-h|--help)
-    printf '%s\n' 'JOSIE CLI' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'rootshell   Launch host controller or check RootShell connection readiness' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' 'update      Refresh supported packages, latest Node LTS and Python environment' 'versions    Report active tool versions and current npm package metadata' 'inventory   Read-only JSON inventory of host, tools, source and gaps' ;;
+    printf '%s\n' 'JOSIE CLI' 'launch      Verify runtime and launch host switcher; --repair installs missing dependencies' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'rootshell   Launch host controller or check RootShell connection readiness' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' 'update      Refresh supported packages, latest Node LTS and Python environment' 'versions    Report active tool versions and current npm package metadata' 'inventory   Read-only JSON inventory of host, tools, source and gaps' ;;
   remote)
     case "$(uname -s)" in
       Linux) platform=linux ;;
@@ -67,6 +67,38 @@ case "${1:-help}" in
       '') bash scripts/hummie-hosts.sh ;;
       *) echo 'Usage: josie-cli.sh rootshell [--check|--gateway]' >&2; exit 2 ;;
     esac ;;
+  launch)
+    case "${2:-}" in ''|--check|--repair) ;; *) echo 'Usage: josie-cli.sh launch [--check|--repair]' >&2; exit 2 ;; esac
+    mode="${2:-}"
+    case "$(uname -s)" in
+      Linux) platform=linux ;;
+      Darwin) command -v sw_vers >/dev/null || { echo 'Connect to a real Mac first.' >&2; exit 2; }; platform=macos ;;
+      *) echo 'Use a real Linux or macOS host.' >&2; exit 2 ;;
+    esac
+    echo '=== JOSIE / HUMMIE LAUNCH ==='
+    readiness() {
+      command -v python3 >/dev/null || return 1
+      local report
+      report="$(bash "$ROOT/scripts/josie-cli.sh" inventory)" || return 1
+      printf '%s\n' "$report"
+      printf '%s\n' "$report" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(1 if d["missing_required"] or not d["python_environment"]["present"] or not d["python_environment"]["versions"] else 0)' || return 1
+      "$HOME/.venvs/josie/bin/python" -m pip check
+    }
+    if ! readiness; then
+      if [ "$mode" != --repair ]; then
+        echo 'Dependency check failed. Use launch --repair for explicit dependency installation.' >&2
+        exit 2
+      fi
+      bash "$ROOT/scripts/josie-cli.sh" update
+      readiness || { echo 'Dependency repair could not be verified.' >&2; exit 2; }
+    fi
+    bash "$ROOT/scripts/josie-cli.sh" "$platform"
+    bash "$ROOT/scripts/josie-cli.sh" verify
+    bash "$ROOT/scripts/josie-cli.sh" rootshell --check
+    echo 'HOST CHECKS PASS; native iPad SSH and a separate Mac still require live verification.'
+    if [ "$mode" != --check ] && [ -t 0 ] && [ -t 1 ]; then
+      bash "$ROOT/scripts/josie-cli.sh" hosts
+    fi ;;
   hosts) bash scripts/hummie-hosts.sh ;;
   audit) python3 scripts/josie-settings.py --audit-only ;;
   fix) python3 scripts/josie-settings.py ;;
