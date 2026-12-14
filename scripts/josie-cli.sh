@@ -3,9 +3,24 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+# Setup runs in a child process; reload its selected runtime on future invocations.
+case "${1:-help}" in
+  help|-h|--help|setup|update) ;;
+  *)
+    export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+    if [ -s "$NVM_DIR/nvm.sh" ]; then
+      set +u
+      . "$NVM_DIR/nvm.sh" --no-use
+      if ! nvm use --silent default >/dev/null; then
+        echo "NVM default unavailable; run JOSIE update." >&2
+      fi
+      set -u
+    fi
+    ;;
+esac
 case "${1:-help}" in
   help|-h|--help)
-    printf '%s\n' 'JOSIE CLI' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' ;;
+    printf '%s\n' 'JOSIE CLI' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' 'update      Refresh supported packages, latest Node LTS and Python environment' 'versions    Report active tool versions and current npm package metadata' ;;
   remote)
     case "$(uname -s)" in
       Linux) platform=linux ;;
@@ -43,6 +58,21 @@ case "${1:-help}" in
   restore)
     [ "$#" -eq 2 ] || { echo 'Usage: josie restore PATH' >&2; exit 2; }
     python3 scripts/vscode-recovery.py --workspace "$ROOT" --restore "$2" ;;
-  setup) bash scripts/setup-development.sh ;;
+  setup|update) bash scripts/setup-development.sh ;;
+  versions)
+    for tool in git gh python3 node npm npx java curl ssh; do
+      if command -v "$tool" >/dev/null; then
+        case "$tool" in
+          ssh) "$tool" -V 2>&1 ;;
+          java) "$tool" -version 2>&1 ;;
+          *) "$tool" --version ;;
+        esac
+      else echo "$tool: MISSING"; fi
+    done
+    if command -v npm >/dev/null; then
+      for pkg in npm @wonderwhy-er/desktop-commander @vscode/vsce; do
+        npm view "$pkg@latest" version engines --json --fetch-retries=1 --fetch-timeout=15000 || echo "Metadata unavailable: $pkg"
+      done
+    fi ;;
   *) echo 'Unknown command; use help' >&2; exit 2 ;;
 esac
