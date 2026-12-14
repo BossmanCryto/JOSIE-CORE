@@ -96,6 +96,7 @@ def main():
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--audit-only", action="store_true")
     parser.add_argument("--build-agent", action="store_true")
+    parser.add_argument("--full", action="store_true", help="Also check the host runtime and build the settings agent")
     args = parser.parse_args()
     if args.self_test:
         self_test()
@@ -103,6 +104,13 @@ def main():
     root = Path(subprocess.check_output(["git","rev-parse","--show-toplevel"], text=True).strip()).resolve()
     home = Path.home()
     os.chdir(root)
+    host_failed = False
+    if args.full:
+        try:
+            command(["bash", str(HERE/"host-runtime.sh")], timeout=60)
+        except (OSError, subprocess.SubprocessError) as exc:
+            print("HOST CHECK FAILED:", type(exc).__name__)
+            host_failed = True
     audit(root, home)
     performance.report(root, "BASELINE")
     if args.audit_only:
@@ -119,7 +127,7 @@ def main():
     print("=== TOOL AVAILABILITY ===")
     for tool in ("git","gh","python3","node","npm","npx","java","javac","docker","code","curl","jq","ssh"):
         print(tool, shutil.which(tool) or "MISSING")
-    if args.build_agent:
+    if args.build_agent or args.full:
         if not all(shutil.which(t) for t in ("node","npx")):
             raise SystemExit("Agent build blocked: Node.js or npx not available. Workspace repair completed.")
         command([sys.executable, str(HERE/"build-settings-agent.py"), "--self-test"])
@@ -138,6 +146,8 @@ def main():
     print("Reload the VS Code window, run JOSIE: Audit Settings if installed, and test terminal input.")
     print("Browser settings, shortcut conflicts, remote user overrides and UI behavior are not verified by this command.")
     print("No automatic background loop, global resets, permission changes or extra Codespaces.")
+    if host_failed:
+        raise SystemExit("Workspace steps completed, but host runtime check failed.")
 
 if __name__ == "__main__":
     main()
