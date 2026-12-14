@@ -20,7 +20,7 @@ case "${1:-help}" in
 esac
 case "${1:-help}" in
   help|-h|--help)
-    printf '%s\n' 'JOSIE CLI' 'launch      Verify runtime and launch host switcher; --repair installs missing dependencies' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'apple       Read-only USB readiness and IPA metadata inspection [IPA_PATH]' 'rootshell   Launch host controller or check RootShell connection readiness' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' 'update      Refresh supported packages, latest Node LTS and Python environment' 'versions    Report active tool versions and current npm package metadata' 'inventory   Read-only JSON inventory of host, tools, source and gaps' ;;
+    printf '%s\n' 'JOSIE CLI' 'launch      Verify runtime and launch host switcher; --repair installs missing dependencies' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'apple       Read-only USB readiness and IPA metadata inspection [IPA_PATH]' 'apple-sdk   Verify Apple SDK or compile SwiftUI smoke test on macOS' 'ci-status   Inspect GitHub workflow results without modifying jobs' 'rootshell   Launch host controller or check RootShell connection readiness' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' 'update      Refresh supported packages, latest Node LTS and Python environment' 'versions    Report active tool versions and current npm package metadata' 'inventory   Read-only JSON inventory of host, tools, source and gaps' ;;
   remote)
     case "$(uname -s)" in
       Linux) platform=linux ;;
@@ -100,6 +100,12 @@ case "${1:-help}" in
       bash "$ROOT/scripts/josie-cli.sh" hosts
     fi ;;
   apple) shift; python3 scripts/apple-readiness.py "$@" ;;
+  apple-sdk) shift; bash scripts/apple-sdk.sh "$@" ;;
+  ci-status)
+    command -v gh >/dev/null || { echo 'GitHub CLI required.' >&2; exit 2; }
+    gh run list --repo BossmanCryto/JOSIE-CORE --branch dev/linux-macos-runtime --limit 10 --json databaseId,headSha,name,status,conclusion,url
+    ;;
+
   hosts) bash scripts/hummie-hosts.sh ;;
   audit) python3 scripts/josie-settings.py --audit-only ;;
   fix) python3 scripts/josie-settings.py ;;
