@@ -44,3 +44,11 @@ jobs:
                   ast.parse(path.read_bytes(), filename=str(path))
                   print(f"Python syntax OK: {path}")
           PY
+      - name: Verify Apple package inspection
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: bash scripts/apple-sdk.sh --check
+      - name: Verify Apple SDK and SwiftUI
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: bash scripts/apple-sdk.sh --compile
