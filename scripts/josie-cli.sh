@@ -20,7 +20,7 @@ case "${1:-help}" in
 esac
 case "${1:-help}" in
   help|-h|--help)
-    printf '%s\n' 'JOSIE CLI' 'launch      Verify runtime and launch host switcher; --repair installs missing dependencies' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'apple       Read-only USB readiness and IPA metadata inspection [IPA_PATH]' 'apple-sdk   Verify Apple SDK or compile SwiftUI smoke test on macOS' 'ci-status   Inspect GitHub workflow results without modifying jobs' 'rootshell   Launch host controller or check RootShell connection readiness' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' 'update      Refresh supported packages, latest Node LTS and Python environment' 'versions    Report active tool versions and current npm package metadata' 'inventory   Read-only JSON inventory of host, tools, source and gaps' ;;
+    printf '%s\n' 'JOSIE CLI' 'launch      Verify runtime and launch host switcher; --repair installs missing dependencies' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'portfolio   Catalog or compare authorized repositories' 'capabilities  Report task placement for this host without installing anything' 'apple       Read-only USB readiness and IPA metadata inspection [IPA_PATH]' 'apple-sdk   Verify Apple SDK or compile SwiftUI smoke test on macOS' 'ci-status   Inspect GitHub workflow results without modifying jobs' 'rootshell   Launch host controller or check RootShell connection readiness' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' 'update      Refresh supported packages, latest Node LTS and Python environment' 'versions    Report active tool versions and current npm package metadata' 'inventory   Read-only JSON inventory of host, tools, source and gaps' ;;
   remote)
     case "$(uname -s)" in
       Linux) platform=linux ;;
@@ -99,6 +99,20 @@ case "${1:-help}" in
     if [ "$mode" != --check ] && [ -t 0 ] && [ -t 1 ]; then
       bash "$ROOT/scripts/josie-cli.sh" hosts
     fi ;;
+  portfolio) shift; python3 scripts/repo-portfolio.py "$@" ;;
+  capabilities)
+    python3 - <<'PY'
+import json, os, pathlib, platform, shutil
+system=platform.system()
+root=pathlib.Path.cwd()
+tools={k:bool(shutil.which(k)) for k in ("git","gh","python3","node","npm","ssh","sshd","tailscale","docker","qemu-system-x86_64","idevice_id","xcodebuild","xcrun")}
+usb=pathlib.Path("/dev/bus/usb").is_dir() if system=="Linux" else None
+kvm=os.access("/dev/kvm",os.R_OK|os.W_OK) if system=="Linux" else None
+disk=shutil.disk_usage(root).free//(1024**2)
+cloud=bool(os.environ.get("CODESPACES") or os.environ.get("GITHUB_ACTIONS"))
+print(json.dumps({"host":platform.node(),"os":system,"arch":platform.machine(),"cloud_marker":cloud,"free_disk_mib":disk,"tools":tools,"usb_bus_present":usb,"kvm_accessible":kvm,"recommended_tasks":{"source_and_tests":"eligible" if tools["git"] and tools["python3"] else "tools_missing","portfolio":"requires GitHub auth" if tools["gh"] else "GitHub CLI missing","linux_vm":"requires guest and runtime test" if kvm and tools["qemu-system-x86_64"] else "not ready","apple_compile":"requires SDK check" if system=="Darwin" and tools["xcodebuild"] else "use authorized macOS runner","physical_apple_device":"requires device detection and trust" if usb and not cloud else "not verified","large_builds":"prefer cloud" if disk<4096 else "check memory and job requirements"}},indent=2))
+PY
+    ;;
   apple) shift; python3 scripts/apple-readiness.py "$@" ;;
   apple-sdk) shift; bash scripts/apple-sdk.sh "$@" ;;
   ci-status)
@@ -110,6 +124,7 @@ case "${1:-help}" in
   audit) python3 scripts/josie-settings.py --audit-only ;;
   fix) python3 scripts/josie-settings.py ;;
   verify)
+    python3 scripts/repo-portfolio.py self-test
     python3 scripts/apple-readiness.py --self-test
     python3 scripts/vscode-recovery.py --self-test
     python3 scripts/vscode-performance.py --self-test
