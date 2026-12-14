@@ -10,7 +10,7 @@ MANIFEST = {
     "name": "josie-settings-agent",
     "displayName": "JOSIE Settings Agent",
     "description": "Inspect and repair selected VS Code settings with rollback.",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "publisher": "josie-local",
     "engines": {"vscode": "^1.90.0"},
     "categories": ["Other"],
@@ -20,12 +20,14 @@ MANIFEST = {
     "activationEvents": [
         "onCommand:josieSettings.audit",
         "onCommand:josieSettings.repair",
-        "onCommand:josieSettings.restore"
+        "onCommand:josieSettings.restore",
+        "onCommand:hummie.interact"
     ],
     "contributes": {"commands": [
         {"command": "josieSettings.audit", "title": "JOSIE: Audit Settings"},
         {"command": "josieSettings.repair", "title": "JOSIE: Repair Settings"},
-        {"command": "josieSettings.restore", "title": "JOSIE: Restore Settings"}
+        {"command": "josieSettings.restore", "title": "JOSIE: Restore Settings"},
+        {"command": "hummie.interact", "title": "HUMMIE: Interaction Console"}
     ]},
     "capabilities": {"untrustedWorkspaces": {"supported": True}}
 }
@@ -51,6 +53,58 @@ const profiles = {
 const keys = {...profiles.overlay, ...profiles.lightweight};
 const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 const snapshotKey = 'josieSettings.rollback';
+
+const HUMMIE_ACTIONS = Object.freeze({
+  settings: ['User Settings', 'workbench.action.openSettings'],
+  remote: ['Codespaces / Remote Settings', 'workbench.action.openRemoteSettings'],
+  workspace: ['Workspace Settings', 'workbench.action.openWorkspaceSettings'],
+  shortcuts: ['Keyboard Shortcuts', 'workbench.action.openGlobalKeybindings'],
+  explorer: ['File Explorer', 'workbench.view.explorer'],
+  terminal: ['Focus existing terminal', 'workbench.action.terminal.focus'],
+  audit: ['Audit effective settings', 'josieSettings.audit'],
+  repair: ['Repair selected settings', 'josieSettings.repair'],
+  restore: ['Restore settings', 'josieSettings.restore']
+});
+function hummieObserve(api) {
+  return {
+    ui: api.env.uiKind === api.UIKind.Web ? 'Web' : 'Desktop',
+    remote: api.env.remoteName || null,
+    trusted: api.workspace.isTrusted,
+    folders: (api.workspace.workspaceFolders || []).length,
+    visibleEditors: api.window.visibleTextEditors.length,
+    activeLanguage: api.window.activeTextEditor?.document.languageId || null,
+    activeTerminal: !!api.window.activeTerminal,
+    terminalCount: api.window.terminals.length,
+    screenshotAvailable: false
+  };
+}
+async function hummieAct(api, action) {
+  if (typeof action !== 'string' || !Object.prototype.hasOwnProperty.call(HUMMIE_ACTIONS, action))
+    return {status:'blocked', reason:'Unknown action'};
+  if (action === 'terminal' && !api.window.activeTerminal)
+    return {status:'blocked', reason:'No existing active terminal'};
+  const id = HUMMIE_ACTIONS[action][1];
+  const available = await api.commands.getCommands(true);
+  if (!available.includes(id)) return {status:'unsupported', reason:id};
+  await api.commands.executeCommand(id);
+  return {status:'dispatched', verification:'Command returned; visual result not verified'};
+}
+async function hummieConsole(api, output) {
+  const before = hummieObserve(api);
+  output.appendLine('HUMMIE OBSERVATION: '+JSON.stringify(before));
+  const available = await api.commands.getCommands(true);
+  const choices = Object.entries(HUMMIE_ACTIONS).filter(([key,v]) =>
+    available.includes(v[1]) && (key !== 'terminal' || before.activeTerminal)
+  ).map(([id,v]) => ({label:v[0], id}));
+  if (!choices.length) { api.window.showWarningMessage('No supported HUMMIE navigation actions.'); return; }
+  const selected = await api.window.showQuickPick(choices,{placeHolder:'HUMMIE: choose a UI action'});
+  if (!selected) return;
+  const result = await hummieAct(api,selected.id);
+  output.appendLine('HUMMIE ACTION: '+JSON.stringify(result));
+  output.appendLine('HUMMIE OBSERVATION AFTER: '+JSON.stringify(hummieObserve(api)));
+  if(result.status !== 'dispatched') api.window.showWarningMessage('HUMMIE: '+result.reason);
+}
+
 function activate(context) {
   const output = vscode.window.createOutputChannel('JOSIE Settings');
   let busy = false;
@@ -166,14 +220,50 @@ function activate(context) {
   context.subscriptions.push(output,
     vscode.commands.registerCommand('josieSettings.audit', audit),
     vscode.commands.registerCommand('josieSettings.repair', () => exclusive(repair)),
-    vscode.commands.registerCommand('josieSettings.restore', () => exclusive(restore)));
+    vscode.commands.registerCommand('josieSettings.restore', () => exclusive(restore)),
+    vscode.commands.registerCommand('hummie.interact', async () => {
+      try { await hummieConsole(vscode, output); }
+      catch(e) { vscode.window.showErrorMessage('HUMMIE: '+String(e)); }
+    }));
 }
-module.exports = {activate};
+module.exports = {activate, hummieAct, hummieObserve};
+"""
+
+INTERACTION_TEST = r"""
+
+const assert = require('node:assert/strict');
+const Module = require('node:module');
+const old = Module._load;
+Module._load = function(name, ...args) {
+  if (name === 'vscode') return {};
+  return old.call(this, name, ...args);
+};
+const {hummieAct, hummieObserve} = require('./extension.js');
+const calls = [];
+const api = {
+  env:{uiKind:2,remoteName:'codespaces'}, UIKind:{Web:2},
+  workspace:{isTrusted:true,workspaceFolders:[{}]},
+  window:{visibleTextEditors:[],activeTerminal:null,terminals:[]},
+  commands:{getCommands:async()=>['workbench.action.openSettings','workbench.action.terminal.focus'],
+    executeCommand:async id=>{calls.push(id);}}
+};
+(async()=>{
+  assert.equal(hummieObserve(api).screenshotAvailable,false);
+  assert.equal((await hummieAct(api,'settings')).status,'dispatched');
+  assert.equal((await hummieAct(api,'__proto__')).status,'blocked');
+  assert.equal((await hummieAct(api,'terminal')).status,'blocked');
+  assert.equal((await hummieAct(api,'remote')).status,'unsupported');
+  api.window.activeTerminal = {};
+  assert.equal((await hummieAct(api,'terminal')).status,'dispatched');
+  assert.deepEqual(calls,['workbench.action.openSettings','workbench.action.terminal.focus']);
+  console.log('HUMMIE interaction tests PASS');
+})().catch(e=>{console.error(e);process.exitCode=1;});
+
 """
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--output", type=pathlib.Path, default=pathlib.Path.home()/".josie"/"josie-settings-agent-0.2.0.vsix")
+    p.add_argument("--output", type=pathlib.Path, default=pathlib.Path.home()/".josie"/"josie-settings-agent-0.3.0.vsix")
     p.add_argument("--self-test", action="store_true")
     a = p.parse_args()
     with tempfile.TemporaryDirectory(prefix="josie-settings-") as td:
@@ -182,6 +272,9 @@ def main():
         (root/"extension.js").write_text(JS)
         (root/"README.md").write_text("# JOSIE Settings Agent\n\nExplicit local settings audit, repair and restore. No network calls or screen capture.\n")
         subprocess.run(["node","--check",str(root/"extension.js")],check=True)
+        (root/"interaction-test.cjs").write_text(INTERACTION_TEST)
+        subprocess.run(["node",str(root/"interaction-test.cjs")],check=True)
+        (root/"interaction-test.cjs").unlink()
         assert set(MANIFEST["activationEvents"]) == {"onCommand:"+c["command"] for c in MANIFEST["contributes"]["commands"]}
         print("Manifest and JavaScript syntax checks passed.")
         if a.self_test:
@@ -193,7 +286,7 @@ def main():
         subprocess.run(["npx","--yes","@vscode/vsce","package","--no-dependencies","--allow-missing-repository","--out",str(out)],cwd=root,check=True)
         print("Built:",out)
         print("Install using VS Code Extensions: Install from VSIX, or try code --install-extension",out)
-        print("Then use Command Palette: JOSIE: Audit Settings; JOSIE: Repair Settings.")
+        print("Then use Command Palette: HUMMIE: Interaction Console; JOSIE: Audit Settings.")
         print("Live browser-host activation and effective settings still require verification.")
 if __name__ == "__main__":
     main()
