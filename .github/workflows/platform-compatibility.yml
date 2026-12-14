@@ -1,0 +1,52 @@
+name: Linux and macOS compatibility
+on:
+  push:
+    branches: [main, "dev/linux-macos-runtime"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify host toolchain
+        shell: bash
+        run: |
+          uname -a
+          git --version
+          bash --version
+          python3 --version
+          node --version
+          npm --version
+          curl --version
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            xcodebuild -version
+          fi
+      - name: Parse tracked shell and Python source without executing it
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import ast
+          import os
+          import pathlib
+          import subprocess
+          paths = subprocess.check_output(["git", "ls-files", "-z"]).split(b"\0")
+          for raw in filter(None, paths):
+              path = pathlib.Path(os.fsdecode(raw))
+              if path.suffix == ".sh":
+                  subprocess.run(["bash", "-n", str(path)], check=True)
+                  print(f"Shell syntax OK: {path}")
+              elif path.suffix == ".py":
+                  ast.parse(path.read_bytes(), filename=str(path))
+                  print(f"Python syntax OK: {path}")
+          PY
