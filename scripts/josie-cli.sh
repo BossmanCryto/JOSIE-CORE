@@ -20,7 +20,7 @@ case "${1:-help}" in
 esac
 case "${1:-help}" in
   help|-h|--help)
-    printf '%s\n' 'JOSIE CLI' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' 'update      Refresh supported packages, latest Node LTS and Python environment' 'versions    Report active tool versions and current npm package metadata' ;;
+    printf '%s\n' 'JOSIE CLI' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' 'update      Refresh supported packages, latest Node LTS and Python environment' 'versions    Report active tool versions and current npm package metadata' 'inventory   Read-only JSON inventory of host, tools, source and gaps' ;;
   remote)
     case "$(uname -s)" in
       Linux) platform=linux ;;
@@ -59,6 +59,40 @@ case "${1:-help}" in
     [ "$#" -eq 2 ] || { echo 'Usage: josie restore PATH' >&2; exit 2; }
     python3 scripts/vscode-recovery.py --workspace "$ROOT" --restore "$2" ;;
   setup|update) bash scripts/setup-development.sh ;;
+  inventory)
+    python3 - <<'PY'
+import json, os, platform, shutil, subprocess, sys
+from pathlib import Path
+def run(args):
+    try:
+        p=subprocess.run(args,capture_output=True,text=True,timeout=8)
+        output=(p.stdout or p.stderr).strip().splitlines()
+        return {"status":"ok" if p.returncode==0 else "error","version":output[0][:250] if output and p.returncode==0 else None}
+    except (OSError,subprocess.TimeoutExpired):
+        return {"status":"unavailable","version":None}
+tools={}
+required={"bash","git","python3","node","npm","npx","curl","ssh"}
+for name in sorted(required|{"gh","jq","java","javac","tmux","code","docker","brew","swift","xcodebuild"}):
+    path=shutil.which(name)
+    args=[name,"-V" if name=="ssh" else "-version" if name in ("java","javac","xcodebuild") else "--version"]
+    result=run(args) if path else {"status":"missing","version":None}
+    tools[name]={"required":name in required,**result}
+if tools["node"]["status"]=="ok":
+    v=tools["node"]["version"].lstrip("v").split(".")
+    try:
+        if tuple(map(int,v[:2]))<(22,12): tools["node"]["status"]="outdated"
+    except ValueError: tools["node"]["status"]="unknown"
+root=Path.cwd()
+scripts={str(p.relative_to(root)):run(["bash","-n",str(p)])["status"] for p in sorted((root/"scripts").glob("*.sh"))}
+venv=Path.home()/".venvs/josie/bin/python"
+packages={}
+if venv.is_file():
+    p=subprocess.run([str(venv),"-c","import importlib.metadata as m,json; print(json.dumps({p:m.version(p) for p in ['flask','requests','httpx','pydantic','python-dotenv','pytest','pip']}))"],capture_output=True,text=True,timeout=10)
+    if p.returncode==0: packages=json.loads(p.stdout)
+report={"host":{"os":platform.system(),"architecture":platform.machine(),"codespace":bool(os.getenv("CODESPACES"))},"revision":run(["git","rev-parse","--short","HEAD"])["version"],"tools":tools,"shell_syntax":scripts,"python_environment":{"present":venv.is_file(),"versions":packages},"missing_required":[k for k,v in tools.items() if v["required"] and v["status"]!="ok"],"external_checks":{"desktop_commander":"requires connector verification","mac_remote":"requires authorized reachable Mac","rootshell":"requires live client confirmation","api_auth":"not tested"}}
+print(json.dumps(report,indent=2))
+PY
+    ;;
   versions)
     for tool in git gh python3 node npm npx java curl ssh; do
       if command -v "$tool" >/dev/null; then
