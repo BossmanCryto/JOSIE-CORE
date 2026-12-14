@@ -20,7 +20,7 @@ case "${1:-help}" in
 esac
 case "${1:-help}" in
   help|-h|--help)
-    printf '%s\n' 'JOSIE CLI' 'launch      Verify runtime and launch host switcher; --repair installs missing dependencies' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'rootshell   Launch host controller or check RootShell connection readiness' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' 'update      Refresh supported packages, latest Node LTS and Python environment' 'versions    Report active tool versions and current npm package metadata' 'inventory   Read-only JSON inventory of host, tools, source and gaps' ;;
+    printf '%s\n' 'JOSIE CLI' 'launch      Verify runtime and launch host switcher; --repair installs missing dependencies' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'apple       Read-only USB readiness and IPA metadata inspection [IPA_PATH]' 'rootshell   Launch host controller or check RootShell connection readiness' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' 'update      Refresh supported packages, latest Node LTS and Python environment' 'versions    Report active tool versions and current npm package metadata' 'inventory   Read-only JSON inventory of host, tools, source and gaps' ;;
   remote)
     case "$(uname -s)" in
       Linux) platform=linux ;;
@@ -99,10 +99,12 @@ case "${1:-help}" in
     if [ "$mode" != --check ] && [ -t 0 ] && [ -t 1 ]; then
       bash "$ROOT/scripts/josie-cli.sh" hosts
     fi ;;
+  apple) shift; python3 scripts/apple-readiness.py "$@" ;;
   hosts) bash scripts/hummie-hosts.sh ;;
   audit) python3 scripts/josie-settings.py --audit-only ;;
   fix) python3 scripts/josie-settings.py ;;
   verify)
+    python3 scripts/apple-readiness.py --self-test
     python3 scripts/vscode-recovery.py --self-test
     python3 scripts/vscode-performance.py --self-test
     python3 scripts/josie-settings.py --self-test
