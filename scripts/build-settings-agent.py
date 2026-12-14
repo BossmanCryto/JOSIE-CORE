@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Build a small VS Code UI/web extension for explicit, reversible settings repair."""
+import argparse
+import json
+import pathlib
+import subprocess
+import tempfile
+
+MANIFEST = {
+    "name": "josie-settings-agent",
+    "displayName": "JOSIE Settings Agent",
+    "description": "Inspect and repair selected VS Code settings with rollback.",
+    "version": "0.1.0",
+    "publisher": "josie-local",
+    "engines": {"vscode": "^1.90.0"},
+    "categories": ["Other"],
+    "extensionKind": ["ui"],
+    "main": "./extension.js",
+    "browser": "./extension.js",
+    "activationEvents": [
+        "onCommand:josieSettings.audit",
+        "onCommand:josieSettings.repair",
+        "onCommand:josieSettings.restore"
+    ],
+    "contributes": {"commands": [
+        {"command": "josieSettings.audit", "title": "JOSIE: Audit Settings"},
+        {"command": "josieSettings.repair", "title": "JOSIE: Repair Settings"},
+        {"command": "josieSettings.restore", "title": "JOSIE: Restore Settings"}
+    ]},
+    "capabilities": {"untrustedWorkspaces": {"supported": True}}
+}
+
+JS = r"""
+const vscode = require('vscode');
+const profiles = {
+  overlay: {
+    'accessibility.hideAccessibleView': true,
+    'accessibility.accessibleView.closeOnKeyPress': true,
+    'terminal.integrated.accessibleViewFocusOnCommandExecution': false
+  },
+  lightweight: {
+    'workbench.reduceMotion': 'on',
+    'editor.minimap.enabled': false,
+    'editor.smoothScrolling': false,
+    'editor.stickyScroll.enabled': false,
+    'terminal.integrated.stickyScroll.enabled': false,
+    'terminal.integrated.scrollback': 3000,
+    'git.autofetch': false
+  }
+};
+const keys = {...profiles.overlay, ...profiles.lightweight};
+const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+const snapshotKey = 'josieSettings.rollback';
+function activate(context) {
+  const output = vscode.window.createOutputChannel('JOSIE Settings');
+  let busy = false;
+  const config = () => vscode.workspace.getConfiguration();
+  function audit() {
+    const cfg = config();
+    output.clear();
+    output.appendLine('VS Code ' + vscode.version);
+    output.appendLine('UI: ' + (vscode.env.uiKind === vscode.UIKind.Web ? 'Web' : 'Desktop'));
+    for (const key of Object.keys(keys)) {
+      const info = cfg.inspect(key);
+      output.appendLine(JSON.stringify({
+        key, supported: !!info && info.defaultValue !== undefined,
+        effective: cfg.get(key), default: info?.defaultValue,
+        user: info?.globalValue, workspace: info?.workspaceValue
+      }));
+    }
+    output.show(true);
+  }
+  async function exclusive(action) {
+    if (busy) { vscode.window.showWarningMessage('JOSIE settings operation already running.'); return; }
+    busy = true;
+    try { await action(); }
+    catch (e) { vscode.window.showErrorMessage('JOSIE settings: ' + String(e)); }
+    finally { busy = false; }
+  }
+  async function repair() {
+    if ((context.globalState.get(snapshotKey, [])).length) {
+      vscode.window.showWarningMessage('Restore the previous JOSIE changes before applying a new profile.');
+      return;
+    }
+    const choice = await vscode.window.showQuickPick([
+      {label:'Fix Accessible View only', id:'overlay'},
+      {label:'Lightweight editor only', id:'lightweight'},
+      {label:'Both profiles', id:'both'}
+    ], {placeHolder:'Choose an explicit settings repair'});
+    if (!choice) return;
+    const desired = choice.id === 'both' ? keys : profiles[choice.id];
+    const ok = await vscode.window.showWarningMessage(
+      'Apply selected settings to your VS Code user profile? Other settings and screen-reader support stay unchanged.',
+      {modal:true}, 'Apply');
+    if (ok !== 'Apply') return;
+    const journal = [];
+    output.clear();
+    for (const [key,value] of Object.entries(desired)) {
+      const cfg = config();
+      const info = cfg.inspect(key);
+      if (!info || info.defaultValue === undefined) {
+        output.appendLine('UNSUPPORTED: ' + key);
+        continue;
+      }
+      if (same(cfg.get(key), value)) {
+        output.appendLine('ALREADY EFFECTIVE: ' + key);
+        continue;
+      }
+      const item = {key, value, had:info.globalValue !== undefined, old:info.globalValue};
+      journal.push(item);
+      // Save before writing so even a partial repair has recovery information.
+      await context.globalState.update(snapshotKey, journal);
+      try {
+        await cfg.update(key, value, vscode.ConfigurationTarget.Global);
+        output.appendLine((same(config().get(key),value) ? 'VERIFIED EFFECTIVE: ' : 'OVERRIDDEN OR INEFFECTIVE: ') + key);
+      } catch (e) {
+        output.appendLine('FAILED: ' + key + ' (' + String(e) + ')');
+      }
+    }
+    output.show(true);
+    vscode.window.showInformationMessage('JOSIE settings repair finished. Review its output for conflicts.');
+  }
+  async function restore() {
+    const journal = context.globalState.get(snapshotKey, []);
+    if (!journal.length) { vscode.window.showInformationMessage('No JOSIE changes to restore.'); return; }
+    const remaining = [];
+    output.clear();
+    for (const item of journal.slice().reverse()) {
+      const cfg = config();
+      const current = cfg.inspect(item.key)?.globalValue;
+      if (same(current,item.had ? item.old : undefined)) {
+        output.appendLine('ALREADY RESTORED: ' + item.key); continue;
+      }
+      if (!same(current,item.value)) {
+        output.appendLine('SKIPPED NEWER EDIT: ' + item.key); remaining.push(item); continue;
+      }
+      try {
+        await cfg.update(item.key,item.had ? item.old : undefined,vscode.ConfigurationTarget.Global);
+        if (!same(config().inspect(item.key)?.globalValue,item.had ? item.old : undefined)) throw Error('Restore not verified');
+        output.appendLine('RESTORED: ' + item.key);
+      } catch(e) { remaining.push(item); output.appendLine('RESTORE FAILED: ' + item.key); }
+    }
+    await context.globalState.update(snapshotKey,remaining);
+    output.show(true);
+  }
+  context.subscriptions.push(output,
+    vscode.commands.registerCommand('josieSettings.audit', audit),
+    vscode.commands.registerCommand('josieSettings.repair', () => exclusive(repair)),
+    vscode.commands.registerCommand('josieSettings.restore', () => exclusive(restore)));
+}
+module.exports = {activate};
+"""
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--output", type=pathlib.Path, default=pathlib.Path.home()/".josie"/"josie-settings-agent-0.1.0.vsix")
+    p.add_argument("--self-test", action="store_true")
+    a = p.parse_args()
+    with tempfile.TemporaryDirectory(prefix="josie-settings-") as td:
+        root = pathlib.Path(td)
+        (root/"package.json").write_text(json.dumps(MANIFEST, indent=2))
+        (root/"extension.js").write_text(JS)
+        (root/"README.md").write_text("# JOSIE Settings Agent\n\nExplicit local settings audit, repair and restore. No network calls or screen capture.\n")
+        subprocess.run(["node","--check",str(root/"extension.js")],check=True)
+        assert set(MANIFEST["activationEvents"]) == {"onCommand:"+c["command"] for c in MANIFEST["contributes"]["commands"]}
+        print("Manifest and JavaScript syntax checks passed.")
+        if a.self_test:
+            return
+        out = a.output.expanduser().resolve()
+        out.parent.mkdir(parents=True,exist_ok=True)
+        if out.exists():
+            p.error("Output already exists; select another --output path.")
+        subprocess.run(["npx","--yes","@vscode/vsce","package","--no-dependencies","--allow-missing-repository","--out",str(out)],cwd=root,check=True)
+        print("Built:",out)
+        print("Install using VS Code Extensions: Install from VSIX, or try code --install-extension",out)
+        print("Then use Command Palette: JOSIE: Audit Settings; JOSIE: Repair Settings.")
+        print("Live browser-host activation and effective settings still require verification.")
+if __name__ == "__main__":
+    main()
