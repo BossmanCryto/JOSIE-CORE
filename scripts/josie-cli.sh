@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 # Setup runs in a child process; reload its selected runtime on future invocations.
 case "${1:-help}" in
-  help|-h|--help|setup|update) ;;
+  help|-h|--help|setup|update|packages) ;;
   *)
     export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
     if [ -s "$NVM_DIR/nvm.sh" ]; then
@@ -20,7 +20,7 @@ case "${1:-help}" in
 esac
 case "${1:-help}" in
   help|-h|--help)
-    printf '%s\n' 'JOSIE CLI' 'launch      Verify runtime and launch host switcher; --repair installs missing dependencies' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'portfolio   Catalog or compare authorized repositories' 'utc-desktop Check native desktop or open Debian/Swift documentation' 'offline     Local project notes and model runtime inventory' 'capabilities  Report task placement for this host without installing anything' 'apple       Read-only USB readiness and IPA metadata inspection [IPA_PATH]' 'apple-sdk   Verify Apple SDK or compile SwiftUI smoke test on macOS' 'ci-status   Inspect GitHub workflow results without modifying jobs' 'rootshell   Launch host controller or check RootShell connection readiness' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' 'update      Refresh supported packages, latest Node LTS and Python environment' 'versions    Report active tool versions and current npm package metadata' 'inventory   Read-only JSON inventory of host, tools, source and gaps' ;;
+    printf '%s\n' 'JOSIE CLI' 'launch      Verify runtime and launch host switcher; --repair installs missing dependencies' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'portfolio   Catalog or compare authorized repositories' 'utc-desktop Check native desktop or open Debian/Swift documentation' 'offline     Local project notes and model runtime inventory' 'packages    Native Linux package plan, check, install or self-test' 'capabilities  Report task placement for this host without installing anything' 'apple       Read-only USB readiness and IPA metadata inspection [IPA_PATH]' 'apple-sdk   Verify Apple SDK or compile SwiftUI smoke test on macOS' 'ci-status   Inspect GitHub workflow results without modifying jobs' 'rootshell   Launch host controller or check RootShell connection readiness' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' 'update      Refresh supported packages, latest Node LTS and Python environment' 'versions    Report active tool versions and current npm package metadata' 'inventory   Read-only JSON inventory of host, tools, source and gaps' ;;
   remote)
     case "$(uname -s)" in
       Linux) platform=linux ;;
@@ -102,6 +102,7 @@ case "${1:-help}" in
   portfolio) shift; python3 scripts/repo-portfolio.py "$@" ;;
   utc-desktop) shift; bash scripts/utc-desktop.sh "$@" ;;
   offline) shift; python3 scripts/offline-knowledge.py "$@" ;;
+  packages) shift; sh scripts/linux-packages.sh "$@" ;;
   capabilities)
     python3 - <<'PY'
 import json, os, pathlib, platform, shutil
@@ -126,6 +127,8 @@ PY
   audit) python3 scripts/josie-settings.py --audit-only ;;
   fix) python3 scripts/josie-settings.py ;;
   verify)
+    sh scripts/linux-packages.sh self-test
+    python3 scripts/offline-knowledge.py self-test
     python3 scripts/repo-portfolio.py self-test
     python3 scripts/apple-readiness.py --self-test
     python3 scripts/vscode-recovery.py --self-test
@@ -146,7 +149,8 @@ PY
   restore)
     [ "$#" -eq 2 ] || { echo 'Usage: josie restore PATH' >&2; exit 2; }
     python3 scripts/vscode-recovery.py --workspace "$ROOT" --restore "$2" ;;
-  setup|update) bash scripts/setup-development.sh ;;
+  setup|update)
+    if [ "${2:-}" = --core ]; then sh scripts/linux-packages.sh install; else bash scripts/setup-development.sh; fi ;;
   inventory)
     python3 - <<'PY'
 import json, os, platform, shutil, subprocess, sys
