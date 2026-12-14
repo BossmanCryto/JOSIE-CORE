@@ -12,26 +12,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: macos-latest
+            platform: macos
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Verify host toolchain
+      - name: Execute JOSIE platform runtime
         shell: bash
-        run: |
-          uname -a
-          git --version
-          bash --version
-          python3 --version
-          node --version
-          npm --version
-          curl --version
-          if [[ "$RUNNER_OS" == "macOS" ]]; then
-            xcodebuild -version
-          fi
+        run: bash scripts/platform-runtime.sh ${{ matrix.platform }}
       - name: Parse tracked shell and Python source without executing it
         shell: bash
         run: |
