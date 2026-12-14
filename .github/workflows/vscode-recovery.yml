@@ -2,9 +2,9 @@ name: VS Code recovery self-tests
 on:
   push:
     branches: ["dev/linux-macos-runtime", main]
-    paths: ["scripts/vscode-recovery.py", ".github/workflows/vscode-recovery.yml"]
+    paths: ["scripts/vscode-recovery.py", "scripts/build-settings-agent.py", "scripts/vscode-performance.py", ".github/workflows/vscode-recovery.yml"]
   pull_request:
-    paths: ["scripts/vscode-recovery.py", ".github/workflows/vscode-recovery.yml"]
+    paths: ["scripts/vscode-recovery.py", "scripts/build-settings-agent.py", "scripts/vscode-performance.py", ".github/workflows/vscode-recovery.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,3 +22,7 @@ jobs:
           persist-credentials: false
       - name: Exercise configuration merge and rollback
         run: python3 scripts/vscode-recovery.py --self-test
+      - name: Validate performance profile
+        run: python3 scripts/vscode-performance.py --self-test
+      - name: Validate settings agent manifest and JavaScript
+        run: python3 scripts/build-settings-agent.py --self-test
