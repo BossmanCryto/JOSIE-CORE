@@ -38,10 +38,24 @@ if [ ! -s "$NVM_DIR/nvm.sh" ]; then
     exit 2
   fi
   git clone --depth 1 --branch "$NVM_RELEASE" https://github.com/nvm-sh/nvm.git "$NVM_DIR"
+elif [ -d "$NVM_DIR/.git" ]; then
+  current_tag="$(git -C "$NVM_DIR" describe --tags --exact-match HEAD 2>/dev/null || true)"
+  origin="$(git -C "$NVM_DIR" remote get-url origin 2>/dev/null || true)"
+  if [ -n "$current_tag" ] && python3 -c 'import re,sys; a,b=sys.argv[1:]; ok=lambda v: bool(re.fullmatch(r"v\d+\.\d+\.\d+",v)); sys.exit(0 if ok(a) and ok(b) and tuple(map(int,a[1:].split(".")))<tuple(map(int,b[1:].split("."))) else 1)' "$current_tag" "$NVM_RELEASE"; then
+    case "$origin" in
+      https://github.com/nvm-sh/nvm|https://github.com/nvm-sh/nvm.git) ;;
+      *) echo "NVM origin differs; update manually without overwriting local changes." >&2; exit 2 ;;
+    esac
+    if [ -n "$(git -C "$NVM_DIR" status --porcelain --untracked-files=no)" ]; then
+      echo "NVM has local tracked edits; update manually." >&2; exit 2
+    fi
+    git -C "$NVM_DIR" fetch --depth 1 origin "refs/tags/$NVM_RELEASE"
+    git -C "$NVM_DIR" checkout --detach FETCH_HEAD
+  fi
 fi
-. "$NVM_DIR/nvm.sh"
-# Existing NVM installs are preserved; report their version rather than forcibly rewriting them.
+. "$NVM_DIR/nvm.sh" --no-use
 echo "NVM: $(nvm --version)"
+python3 -c 'import sys; v=tuple(map(int,sys.argv[1].split("."))); sys.exit(0 if v >= (0,42,0) else 1)' "$(nvm --version)" || { echo "NVM older than security baseline; update via official NVM instructions." >&2; exit 2; }
 nvm install --lts
 nvm use --lts
 nvm alias default "$(node -v)"
