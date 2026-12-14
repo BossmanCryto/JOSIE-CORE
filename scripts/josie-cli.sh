@@ -20,7 +20,7 @@ case "${1:-help}" in
 esac
 case "${1:-help}" in
   help|-h|--help)
-    printf '%s\n' 'JOSIE CLI' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' 'update      Refresh supported packages, latest Node LTS and Python environment' 'versions    Report active tool versions and current npm package metadata' 'inventory   Read-only JSON inventory of host, tools, source and gaps' ;;
+    printf '%s\n' 'JOSIE CLI' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'rootshell   Launch host controller or check RootShell connection readiness' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' 'update      Refresh supported packages, latest Node LTS and Python environment' 'versions    Report active tool versions and current npm package metadata' 'inventory   Read-only JSON inventory of host, tools, source and gaps' ;;
   remote)
     case "$(uname -s)" in
       Linux) platform=linux ;;
@@ -36,6 +36,37 @@ case "${1:-help}" in
     printf 'Run official Desktop Commander installer on this host? [y/N] '
     read -r answer
     case "$answer" in y|Y|yes|YES) sh "$installer" ;; *) echo 'Cancelled.' ;; esac ;;
+  rootshell)
+    case "$(uname -s)" in
+      Linux) ;;
+      Darwin) command -v sw_vers >/dev/null || { echo 'Use a real remote host, not the iPad local shell.' >&2; exit 2; } ;;
+      *) echo 'Unsupported host.' >&2; exit 2 ;;
+    esac
+    case "${2:-}" in
+      --check)
+        echo '=== ROOTSHELL CONNECTION READINESS ==='
+        printf 'Host OS: %s\n' "$(uname -s)"
+        printf 'Host account: %s\n' "$(id -un)"
+        for t in ssh sshd tailscale tailscaled gh tmux; do
+          if command -v "$t" >/dev/null; then echo "$t: installed"; else echo "$t: missing"; fi
+        done
+        if [ "$(id -u)" -eq 0 ]; then echo 'Root session detected. Do not expose it to a network.'; fi
+        if [ -n "${CODESPACE_NAME:-}" ] && [[ "${CODESPACE_NAME:-}" =~ ^[a-zA-Z0-9-]+$ ]]; then
+          printf 'Authenticated browser entry: https://github.com/codespaces/%s\n' "${CODESPACE_NAME:-}"
+        fi
+        echo 'Native RootShell SSH requires an authorized reachable host with SSH and authentication configured.'
+        echo 'No new network services or public ports were enabled.'
+        ;;
+      --gateway)
+        if [ -n "${CODESPACE_NAME:-}" ]; then echo 'Already inside a Codespace; use rootshell without --gateway.' >&2; exit 2; fi
+        command -v gh >/dev/null || { echo 'GitHub CLI required on the gateway.' >&2; exit 2; }
+        gh auth status >/dev/null 2>&1 || { echo 'Authenticate GitHub CLI on the gateway first.' >&2; exit 2; }
+        echo 'Choose the existing authorized Codespace; an SSH server is required there.'
+        gh codespace ssh
+        ;;
+      '') bash scripts/hummie-hosts.sh ;;
+      *) echo 'Usage: josie-cli.sh rootshell [--check|--gateway]' >&2; exit 2 ;;
+    esac ;;
   hosts) bash scripts/hummie-hosts.sh ;;
   audit) python3 scripts/josie-settings.py --audit-only ;;
   fix) python3 scripts/josie-settings.py ;;
