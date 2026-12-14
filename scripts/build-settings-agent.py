@@ -10,7 +10,7 @@ MANIFEST = {
     "name": "josie-settings-agent",
     "displayName": "JOSIE Settings Agent",
     "description": "Inspect and repair selected VS Code settings with rollback.",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "publisher": "josie-local",
     "engines": {"vscode": "^1.90.0"},
     "categories": ["Other"],
@@ -56,18 +56,38 @@ function activate(context) {
   let busy = false;
   const config = () => vscode.workspace.getConfiguration();
   function audit() {
-    const cfg = config();
     output.clear();
     output.appendLine('VS Code ' + vscode.version);
     output.appendLine('UI: ' + (vscode.env.uiKind === vscode.UIKind.Web ? 'Web' : 'Desktop'));
-    for (const key of Object.keys(keys)) {
-      const info = cfg.inspect(key);
-      output.appendLine(JSON.stringify({
-        key, supported: !!info && info.defaultValue !== undefined,
-        effective: cfg.get(key), default: info?.defaultValue,
-        user: info?.globalValue, workspace: info?.workspaceValue
-      }));
+    output.appendLine('Remote: ' + (vscode.env.remoteName || 'none'));
+    output.appendLine('Trusted workspace: ' + vscode.workspace.isTrusted);
+    const contexts = [{label:'Window / user / workspace', scope:undefined}];
+    for (const folder of vscode.workspace.workspaceFolders || []) {
+      contexts.push({label:'Folder: '+folder.name, scope:folder.uri});
+      for (const languageId of ['python','javascript','typescript','shellscript','json','jsonc']) {
+        contexts.push({label:folder.name+' / '+languageId, scope:{uri:folder.uri,languageId}});
+      }
     }
+    output.appendLine('Global values may combine local and remote user settings; use the Settings UI for their separate raw values.');
+    for (const entry of contexts) {
+      const scoped = vscode.workspace.getConfiguration(undefined, entry.scope);
+      output.appendLine('=== '+entry.label+' ===');
+      for (const key of Object.keys(keys)) {
+        const info = scoped.inspect(key);
+        output.appendLine(JSON.stringify({
+          key, supported: !!info && info.defaultValue !== undefined,
+          effective: scoped.get(key), default: info?.defaultValue,
+          user: info?.globalValue, workspace: info?.workspaceValue,
+          folder: info?.workspaceFolderValue,
+          defaultLanguage: info?.defaultLanguageValue,
+          userLanguage: info?.globalLanguageValue,
+          workspaceLanguage: info?.workspaceLanguageValue,
+          folderLanguage: info?.workspaceFolderLanguageValue,
+          desired: keys[key], matches: same(scoped.get(key),keys[key])
+        }));
+      }
+    }
+    output.appendLine('Separate settings tabs: User, Remote (Codespaces), Workspace and Folder. Also inspect Profiles, Keyboard Shortcuts and Settings Sync if a conflict persists.');
     output.show(true);
   }
   async function exclusive(action) {
@@ -153,7 +173,7 @@ module.exports = {activate};
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--output", type=pathlib.Path, default=pathlib.Path.home()/".josie"/"josie-settings-agent-0.1.0.vsix")
+    p.add_argument("--output", type=pathlib.Path, default=pathlib.Path.home()/".josie"/"josie-settings-agent-0.2.0.vsix")
     p.add_argument("--self-test", action="store_true")
     a = p.parse_args()
     with tempfile.TemporaryDirectory(prefix="josie-settings-") as td:
