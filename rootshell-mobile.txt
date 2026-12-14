@@ -1,0 +1,14 @@
+cd ~
+echo "=== JOSIE APPLE MOBILE CHECK ==="
+uname -a
+whoami
+git --version
+curl --version
+jq --version
+cd ~/JOSIE-CORE
+pwd
+git status --short
+curl -sS --max-time 15 -o /dev/null -w "OpenAI HTTP %{http_code}\n" https://api.openai.com/v1/models
+curl -sS --max-time 15 -o /dev/null -w "GitHub HTTP %{http_code}\n" https://api.github.com
+curl -sS --max-time 15 -o /dev/null -w "Desktop Commander HTTP %{http_code}\n" https://mcp.desktopcommander.app/
+echo "=== CHECK OUTPUT FOR ERRORS ==="
