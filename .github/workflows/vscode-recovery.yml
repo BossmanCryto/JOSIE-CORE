@@ -1,0 +1,24 @@
+name: VS Code recovery self-tests
+on:
+  push:
+    branches: ["dev/linux-macos-runtime", main]
+    paths: ["scripts/vscode-recovery.py", ".github/workflows/vscode-recovery.yml"]
+  pull_request:
+    paths: ["scripts/vscode-recovery.py", ".github/workflows/vscode-recovery.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exercise configuration merge and rollback
+        run: python3 scripts/vscode-recovery.py --self-test
