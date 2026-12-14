@@ -12,38 +12,56 @@ case "$(uname -s)" in
     admin=()
     if [ "$(id -u)" -ne 0 ]; then admin=(sudo); fi
     "${admin[@]}" apt-get update
-    "${admin[@]}" apt-get install -y --no-install-recommends git gh curl ca-certificates wget jq python3 python3-venv python3-pip build-essential openjdk-21-jdk-headless openssh-client ripgrep tmux unzip zip
+    "${admin[@]}" apt-get install -y --no-install-recommends git gh curl ca-certificates wget jq python3 python3-venv python3-pip build-essential openjdk-21-jdk-headless openssh-client ripgrep tmux unzip zip libatomic1
     ;;
   Darwin)
     platform=macos
     if ! command -v sw_vers >/dev/null || ! command -v brew >/dev/null; then
       echo "Use a real macOS host with Homebrew installed." >&2; exit 2
     fi
-    brew install git gh curl jq python node@24 openjdk@21 ripgrep tmux wget
-    export PATH="$(brew --prefix node@24)/bin:$(brew --prefix openjdk@21)/bin:$PATH"
+    brew update
+    brew install git gh curl jq python openjdk@21 ripgrep tmux wget
+    for formula in git gh curl jq python openjdk@21 ripgrep tmux wget; do
+      if brew outdated --quiet "$formula" | grep -Fxq "$formula"; then brew upgrade "$formula"; fi
+    done
+    export PATH="$(brew --prefix openjdk@21)/bin:$PATH"
     ;;
   *) echo "Unsupported host." >&2; exit 2 ;;
 esac
 
 echo "=== NODE.JS ==="
-if [ "$platform" = linux ]; then
-  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
-  if [ ! -s "$NVM_DIR/nvm.sh" ]; then
-    git clone --depth 1 --branch v0.40.7 https://github.com/nvm-sh/nvm.git "$NVM_DIR"
+export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+NVM_RELEASE=v0.42.0
+if [ ! -s "$NVM_DIR/nvm.sh" ]; then
+  if [ -e "$NVM_DIR" ]; then
+    echo "Existing incomplete NVM directory; inspect before replacing: $NVM_DIR" >&2
+    exit 2
   fi
-  . "$NVM_DIR/nvm.sh"
-  nvm install 24
-  nvm alias default 24
-  nvm use 24
+  git clone --depth 1 --branch "$NVM_RELEASE" https://github.com/nvm-sh/nvm.git "$NVM_DIR"
 fi
+. "$NVM_DIR/nvm.sh"
+# Existing NVM installs are preserved; report their version rather than forcibly rewriting them.
+echo "NVM: $(nvm --version)"
+nvm install --lts
+nvm use --lts
+nvm alias default "$(node -v)"
+node -e 'const [a,b]=process.versions.node.split(".").map(Number); if(a<22 || (a===22&&b<12)) process.exit(1)'
+node -v
+npm -v
+npx -v
+echo "=== NPM RELEASE METADATA (not installation) ==="
+for pkg in npm @wonderwhy-er/desktop-commander @vscode/vsce; do
+  npm view "$pkg@latest" version engines --json --fetch-retries=1 --fetch-timeout=15000 || echo "Metadata unavailable: $pkg"
+done
 
 echo "=== PYTHON ==="
 VENV="$HOME/.venvs/josie"
 python3 -m venv "$VENV"
 . "$VENV/bin/activate"
 python -m pip install --upgrade pip setuptools wheel
-python -m pip install flask requests httpx pydantic python-dotenv pytest
+python -m pip install --upgrade flask requests httpx pydantic python-dotenv pytest
 python -m pip check
+python -m pip list --outdated --format=columns --timeout 10 --retries 1 || echo 'Python update inventory unavailable'
 python -c 'import flask,requests,httpx,pydantic; print("Python dependencies: PASS")'
 
 echo "=== RUNTIME AND SOURCE CHECKS ==="
@@ -77,8 +95,5 @@ gh --version
 df -h .
 echo "Development setup checks complete."
 echo "Live API authorization, device pairing, deployment and persistent macOS provisioning were not performed."
-if [ "$platform" = linux ]; then
-  echo 'For future shells: source "$HOME/.nvm/nvm.sh"; nvm use 24; source "$HOME/.venvs/josie/bin/activate"'
-else
-  echo 'For future shells: export PATH="$(brew --prefix node@24)/bin:$(brew --prefix openjdk@21)/bin:$PATH"; source "$HOME/.venvs/josie/bin/activate"'
-fi
+echo 'For future Bash shells: source "$HOME/.nvm/nvm.sh"; nvm use default; source "$HOME/.venvs/josie/bin/activate"'
+echo 'System packages follow the configured OS repositories; no full OS upgrade or unreviewed global npm upgrade was performed.'
