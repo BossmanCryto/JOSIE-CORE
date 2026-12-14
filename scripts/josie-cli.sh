@@ -5,7 +5,22 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 case "${1:-help}" in
   help|-h|--help)
-    printf '%s\n' 'JOSIE CLI' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' ;;
+    printf '%s\n' 'JOSIE CLI' 'hosts       Interactive HUMMIE Linux / macOS switcher' 'remote      Check and launch official Desktop Commander setup' 'audit       Read-only configuration and host diagnostics' 'fix         Repair workspace settings with backups' 'verify      Run fixture tests' 'linux       Validate current Linux host' 'macos       Validate current macOS host' 'full        Host checks, settings repair, UI agent build' 'restore     Restore a specified backup: restore PATH' 'setup       Install development dependencies (explicit)' ;;
+  remote)
+    case "$(uname -s)" in
+      Linux) platform=linux ;;
+      Darwin) command -v sw_vers >/dev/null || { echo 'Use a real macOS host.' >&2; exit 2; }; platform=macos ;;
+      *) echo 'Use an authorized Linux or macOS host.' >&2; exit 2 ;;
+    esac
+    command -v curl >/dev/null || { echo 'curl is missing.' >&2; exit 2; }
+    [ -t 0 ] || { echo 'Interactive approval required.' >&2; exit 2; }
+    installer=$(mktemp)
+    trap 'rm -f "$installer"' EXIT
+    curl -fSL --retry 2 --connect-timeout 15 --max-time 120 "https://raw.githubusercontent.com/wonderwhy-er/DesktopCommanderMCP/main/scripts/remote/remote-$platform.sh" -o "$installer"
+    sh -n "$installer"
+    printf 'Run official Desktop Commander installer on this host? [y/N] '
+    read -r answer
+    case "$answer" in y|Y|yes|YES) sh "$installer" ;; *) echo 'Cancelled.' ;; esac ;;
   hosts) bash scripts/hummie-hosts.sh ;;
   audit) python3 scripts/josie-settings.py --audit-only ;;
   fix) python3 scripts/josie-settings.py ;;
