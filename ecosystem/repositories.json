@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "owner": "BossmanCryto",
+  "coordination_repository": "JOSIE-CORE",
+  "repositories": [
+    {
+      "name": "JOSIE-CORE",
+      "role": "core coordination and monolith"
+    },
+    {
+      "name": "josie",
+      "role": "portable runtime and Android development"
+    },
+    {
+      "name": "jst",
+      "role": "experimental device tooling"
+    },
+    {
+      "name": "JOSIE_CORE",
+      "role": "native dispatcher"
+    },
+    {
+      "name": "Josie-Singularity",
+      "role": "multi-agent research"
+    },
+    {
+      "name": "jose",
+      "role": "orchestration studio"
+    },
+    {
+      "name": "GeminiProChat",
+      "role": "chat interface"
+    },
+    {
+      "name": "browserbase-plugin",
+      "role": "browser integration documentation"
+    }
+  ],
+  "policy": {
+    "preserve_independent_history": true,
+    "default_branch": "main",
+    "cross_repository_changes": "reviewable branches and pull requests",
+    "runtime_validation": "explicit environment-specific tests",
+    "credentials": "never store in repository",
+    "permissions": "least privilege for each workflow"
+  }
+}
