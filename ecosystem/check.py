@@ -49,7 +49,9 @@ def main():
             row.update(branch=(meta.get("defaultBranchRef") or {}).get("name") or None,
                        permission=meta["viewerPermission"], archived=meta["isArchived"])
             url = f"https://github.com/{repo}.git"
-            remote = subprocess.run(["git", "ls-remote", "--symref", url, "HEAD"],
+            remote = subprocess.run(["git", "-c", "credential.helper=", "-c",
+                                     "credential.https://github.com.helper=!gh auth git-credential",
+                                     "ls-remote", "--symref", url, "HEAD"],
                                     capture_output=True, text=True, timeout=30,
                                     env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
             row["https_git"] = ("failed" if remote.returncode else
