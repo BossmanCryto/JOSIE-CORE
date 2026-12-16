@@ -1,6 +1,6 @@
 # JOSIE development coordination
 
-The ecosystem manifest lists the eight related repositories without combining their independent Git histories. Roles are proposed coordination labels, not a claim that all runtimes have been integrated.
+The ecosystem manifest lists the 15 repositories without combining their independent Git histories. Roles are proposed coordination labels, not a claim that all runtimes have been integrated.
 
 ## Start development
 
@@ -8,7 +8,7 @@ Open the integration branch in GitHub Codespaces. The dev container declares the
 
 ## Verify the ecosystem
 
-From the repository root, run `python3 ecosystem/check.py` in an authenticated GitHub CLI session. It reports repository access, default branches and latest default-branch workflow status. Missing or skipped CI is not evidence of a passing build. The checker does not run remote project code or modify repositories.
+From the repository root, run `python3 ecosystem/check.py` in an authenticated GitHub CLI session. It reports repository access, actual default branches, Git HTTPS reachability and latest default-branch workflow status. An empty repository is reported without initializing it. Forks retain their upstream relationships. Missing or skipped CI is not evidence of a passing build. The checker does not run remote project code or modify repositories.
 
 Use a dedicated branch and pull request for implementation changes. Keep credentials outside source control. Device-specific code needs explicit authorization and runtime tests on the appropriate host. Native iPadOS shells are not Linux containers.
 
