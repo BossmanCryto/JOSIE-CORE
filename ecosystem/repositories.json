@@ -1,47 +1,121 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "owner": "BossmanCryto",
   "coordination_repository": "JOSIE-CORE",
   "repositories": [
     {
       "name": "JOSIE-CORE",
-      "role": "core coordination and monolith"
+      "role": "core coordination and monolith",
+      "https_url": "https://github.com/BossmanCryto/JOSIE-CORE.git",
+      "default_branch": "main",
+      "fork": false
     },
     {
       "name": "josie",
-      "role": "portable runtime and Android development"
+      "role": "portable runtime and Android development",
+      "https_url": "https://github.com/BossmanCryto/josie.git",
+      "default_branch": "main",
+      "fork": false
     },
     {
       "name": "jst",
-      "role": "experimental device tooling"
+      "role": "experimental device tooling",
+      "https_url": "https://github.com/BossmanCryto/jst.git",
+      "default_branch": "main",
+      "fork": false
     },
     {
       "name": "JOSIE_CORE",
-      "role": "native dispatcher"
+      "role": "native dispatcher",
+      "https_url": "https://github.com/BossmanCryto/JOSIE_CORE.git",
+      "default_branch": "main",
+      "fork": false
     },
     {
       "name": "Josie-Singularity",
-      "role": "multi-agent research"
+      "role": "multi-agent research",
+      "https_url": "https://github.com/BossmanCryto/Josie-Singularity.git",
+      "default_branch": "main",
+      "fork": false
     },
     {
       "name": "jose",
-      "role": "orchestration studio"
+      "role": "orchestration studio",
+      "https_url": "https://github.com/BossmanCryto/jose.git",
+      "default_branch": "main",
+      "fork": false
     },
     {
       "name": "GeminiProChat",
-      "role": "chat interface"
+      "role": "chat interface",
+      "https_url": "https://github.com/BossmanCryto/GeminiProChat.git",
+      "default_branch": "main",
+      "fork": false
     },
     {
       "name": "browserbase-plugin",
-      "role": "browser integration documentation"
+      "role": "browser integration documentation",
+      "https_url": "https://github.com/BossmanCryto/browserbase-plugin.git",
+      "default_branch": "main",
+      "fork": false
+    },
+    {
+      "name": "Monolith-Core",
+      "role": "Additional core repository",
+      "https_url": "https://github.com/BossmanCryto/Monolith-Core.git",
+      "default_branch": "main",
+      "fork": false
+    },
+    {
+      "name": "Android",
+      "role": "Android development",
+      "https_url": "https://github.com/BossmanCryto/Android.git",
+      "default_branch": "develop",
+      "fork": false
+    },
+    {
+      "name": "pixel9proxl-kernel-docs",
+      "role": "Kernel documentation",
+      "https_url": "https://github.com/BossmanCryto/pixel9proxl-kernel-docs.git",
+      "default_branch": "main",
+      "fork": false
+    },
+    {
+      "name": "no-cost-ai",
+      "role": "AI research",
+      "https_url": "https://github.com/BossmanCryto/no-cost-ai.git",
+      "default_branch": "main",
+      "fork": false
+    },
+    {
+      "name": "Harden-Windows-Security",
+      "role": "Upstream Windows security fork",
+      "https_url": "https://github.com/BossmanCryto/Harden-Windows-Security.git",
+      "default_branch": "main",
+      "fork": true
+    },
+    {
+      "name": "EeveeSpotifyReincarnated",
+      "role": "Upstream iOS project fork",
+      "https_url": "https://github.com/BossmanCryto/EeveeSpotifyReincarnated.git",
+      "default_branch": "Master",
+      "fork": true
+    },
+    {
+      "name": "-",
+      "role": "Empty repository; no HEAD",
+      "https_url": "https://github.com/BossmanCryto/-.git",
+      "default_branch": null,
+      "fork": false
     }
   ],
   "policy": {
     "preserve_independent_history": true,
-    "default_branch": "main",
     "cross_repository_changes": "reviewable branches and pull requests",
     "runtime_validation": "explicit environment-specific tests",
     "credentials": "never store in repository",
-    "permissions": "least privilege for each workflow"
+    "permissions": "least privilege for each workflow",
+    "preserve_upstream_forks": true,
+    "empty_repositories": "report without initializing"
   }
 }
