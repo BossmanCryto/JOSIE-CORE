@@ -1,0 +1,60 @@
+name: JOSIE source validation
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+concurrency:
+  group: source-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  source-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate tracked source syntax without executing project code
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import shutil
+          import subprocess
+          import sys
+
+          files = subprocess.check_output(["git", "ls-files", "-z", "--", "*.py", "*.sh", "*.bash", "*.zsh"]).decode("utf-8").split("\0")
+          counts = {"python": 0, "shell": 0, "skipped": 0, "failed": 0}
+          for name in sorted(filter(None, files)):
+              path = Path(name)
+              if path.is_symlink():
+                  print(f"SKIP symlink: {name}")
+                  counts["skipped"] += 1
+                  continue
+              if path.suffix == ".py":
+                  try:
+                      compile(path.read_bytes(), name, "exec")
+                      counts["python"] += 1
+                  except (OSError, SyntaxError, ValueError) as err:
+                      print(f"FAIL Python: {name}: {type(err).__name__}, line {getattr(err, 'lineno', '?')}")
+                      counts["failed"] += 1
+                  continue
+              first = path.read_bytes().splitlines()[:1]
+              shebang = first[0] if first else b""
+              shell = "zsh" if path.suffix == ".zsh" or (shebang.startswith(b"#!") and b"zsh" in shebang) else "bash"
+              if not shutil.which(shell):
+                  print(f"SKIP {name}: {shell} unavailable")
+                  counts["skipped"] += 1
+                  continue
+              result = subprocess.run([shell, "-n", "--", name], capture_output=True)
+              if result.returncode:
+                  print(f"FAIL {shell} syntax: {name}")
+                  counts["failed"] += 1
+              else:
+                  counts["shell"] += 1
+          print(counts)
+          print("Static syntax coverage only; device, credentials, providers and live runtime not tested.")
+          sys.exit(1 if counts["failed"] or not (counts["python"] + counts["shell"]) else 0)
+          PY
