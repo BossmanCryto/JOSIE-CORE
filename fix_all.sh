@@ -1,41 +1,61 @@
 #!/usr/bin/env bash
-# JOSIE-CORE fix_all.sh - one command: bash fix_all.sh
-# Installs tools, retries failures, syntax-checks scripts, compiles Monolith.
-cd "$(dirname "$0")" || exit 1
-SUDO=""; [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null && SUDO="sudo"
-FAILED=""
+# Validate local prerequisites and rebuild Monolith without changing system packages.
+set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1
+shopt -s nullglob
+cd "$(dirname "$0")"
 
-retry() {
-  for i in 1 2 3 4 5; do
-    echo ">> $1 (try $i)"
-    if eval "$2"; then echo "[ok] $1"; return 0; fi
-    $SUDO rm -f /var/lib/apt/lists/lock /var/lib/dpkg/lock* /var/cache/apt/archives/lock 2>/dev/null
-    $SUDO dpkg --configure -a 2>/dev/null
-    sleep 5
-  done
-  echo "[FAILED] $1"; FAILED="$FAILED [$1]"; return 1
-}
-
-retry "apt update" "$SUDO apt-get update -y"
-retry "base tools" "$SUDO apt-get install -y git curl wget nodejs npm python3 python3-pip default-jdk-headless"
-retry "python deps" "pip3 install --break-system-packages flask google-generativeai google-cloud-secret-manager 2>/dev/null || pip3 install flask google-generativeai google-cloud-secret-manager"
-
-for f in *.sh; do
-  [ -e "$f" ] || continue
-  chmod +x "$f"
-  bash -n "$f" && echo "[ok] $f" || { echo "[bad syntax] $f"; FAILED="$FAILED [$f]"; }
+for tool in git python3 java javac codex; do
+  command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
 done
-for f in *.py; do
-  [ -e "$f" ] || continue
-  python3 -m py_compile "$f" && echo "[ok] $f" || { echo "[bad python] $f"; FAILED="$FAILED [$f]"; }
-done
+git diff --check
 
-J=$(find src -name Monolith.java 2>/dev/null | head -1)
-if [ -n "$J" ]; then
-  retry "compile Monolith" "mkdir -p out && javac -d out '$J'"
-  java -cp out com.jose.monolith.Monolith
+sh_files=(*.sh lib/*.sh scripts/*.sh)
+for file in "${sh_files[@]}"; do
+  [[ -f "$file" ]] && bash -n "$file"
+done
+if command -v shellcheck >/dev/null; then
+  shellcheck "${sh_files[@]}"
 fi
 
-git status -sb
-echo
-[ -z "$FAILED" ] && echo "ALL GOOD" || echo "STILL BROKEN: $FAILED"
+py_files=(./*.py)
+if (( ${#py_files[@]} > 0 )); then
+  python3 -B - "${py_files[@]}" <<'PY'
+import pathlib
+import sys
+
+failed = False
+for name in sys.argv[1:]:
+    path = pathlib.Path(name)
+    try:
+        compile(path.read_bytes(), name, "exec")
+    except (OSError, SyntaxError, ValueError) as error:
+        print(f"Syntax error in {name}: {error}", file=sys.stderr)
+        failed = True
+raise SystemExit(1 if failed else 0)
+PY
+fi
+
+python3 -B -W ignore -c 'import flask, requests, google.generativeai, google.cloud.secretmanager'
+codex login status
+python3 -B -m unittest discover
+
+staging=$(mktemp -d "$PWD/.out.XXXXXX")
+cleanup() {
+  if [[ -n "${staging:-}" && -d "$staging" ]]; then
+    rm -rf -- "$staging"
+  fi
+}
+trap cleanup EXIT
+
+javac -d "$staging" src/com/jose/monolith/Monolith.java
+output=$(java -cp "$staging" com.jose.monolith.Monolith)
+printf '%s\n' "$output"
+[[ "$output" == *"Monolith-Core Global: Online and Synchronized."* ]] || {
+  echo "Unexpected Monolith output" >&2
+  exit 1
+}
+rm -rf -- out
+mv -- "$staging" out
+staging=""
+echo "Local checks passed"
