@@ -1,0 +1,12 @@
+{
+  "servers": {
+    "openaiDocs": {
+      "type": "http",
+      "url": "https://developers.openai.com/mcp"
+    },
+    "firecrawl": {
+      "type": "http",
+      "url": "https://mcp.firecrawl.dev/v2/mcp-oauth"
+    }
+  }
+}
