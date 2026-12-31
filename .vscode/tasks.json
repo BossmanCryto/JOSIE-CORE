@@ -6,8 +6,8 @@
       "type": "process",
       "command": "bash",
       "args": [
-        "-c",
-        "set -eu; if ! codex login status; then codex login --device-auth; fi; codex login status; codex mcp list --json | python3 -c 'import json,sys; [print(s[\"name\"],s[\"auth_status\"]) for s in json.load(sys.stdin)]'; echo \"Testing one short model request\"; codex exec --ephemeral --sandbox read-only \"Do not use tools. Reply only CODEX_CONNECTED.\" </dev/null"
+        ".vscode/josie-check.sh",
+        "connect"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
@@ -18,7 +18,32 @@
         "panel": "dedicated",
         "clear": true
       },
-      "problemMatcher": []
+      "problemMatcher": [],
+      "runOptions": {
+        "instanceLimit": 1
+      }
+    },
+    {
+      "label": "Josie - Check Codex without a model request",
+      "type": "process",
+      "command": "bash",
+      "args": [
+        ".vscode/josie-check.sh",
+        "check"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": true
+      },
+      "problemMatcher": [],
+      "runOptions": {
+        "instanceLimit": 1
+      }
     }
   ]
 }
