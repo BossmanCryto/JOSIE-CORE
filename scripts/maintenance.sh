@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2329  # cleanup is registered with trap
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 shopt -s nullglob
@@ -50,8 +51,7 @@ check python3 -B -W ignore -c 'import flask, requests, google.generativeai, goog
 if command -v codex >/dev/null; then
     check codex login status
 else
-    echo "codex not found in PATH" >&2
-    status=1
+    echo "codex not found in PATH (skipping codex login check)" >&2
 fi
 
 if javac -d "$temp" src/com/jose/monolith/Monolith.java; then

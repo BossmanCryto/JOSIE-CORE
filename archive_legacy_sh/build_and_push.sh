@@ -7,9 +7,9 @@ sudo apt update && sudo apt install -y openjdk-17-jdk-headless git wget unzip -q
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 
 # [2] Clone the Source (Example: aShell for system control)
-mkdir -p ~/JOSIE-BUILD && cd ~/JOSIE-BUILD
+mkdir -p ~/JOSIE-BUILD && cd ~/JOSIE-BUILD || exit 1
 git clone https://github.com/sunilpaulmathew/ashell.git
-cd ashell
+cd ashell || exit 1
 
 # [3] Build the Monolith (Gradle)
 chmod +x gradlew

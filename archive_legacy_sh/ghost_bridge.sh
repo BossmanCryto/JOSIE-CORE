@@ -9,7 +9,7 @@ trap 'echo; echo "[STOP] bridge stopped"; exit 0' INT TERM
 
 echo "[START] JOSIE-CORE bridge -> $SERIAL"
 while true; do
-  if ! adb devices | grep -q "^$SERIAL[[:space:]]*device"; then
+  if ! adb devices | grep -q "^${SERIAL}[[:space:]]*device"; then
     echo "[RECONNECT] link lost, connecting..."
     adb connect "$SERIAL" >/dev/null 2>&1
     sleep 2

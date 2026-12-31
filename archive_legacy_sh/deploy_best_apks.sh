@@ -13,7 +13,7 @@ dl() { curl -fL --retry 3 "$1" -o "$TMP/$2" || die "download failed: $2 (check t
 dl "https://github.com/RikkaApps/Shizuku/releases/download/v13.5.4/shizuku-v13.5.4-release.apk" shizuku.apk
 dl "https://github.com/termux/termux-app/releases/download/v0.118.0/termux-app_v0.118.0+github-debug_arm64-v8a.apk" termux.apk
 dl "https://github.com/pujie92/aShell/releases/download/v1.2.1/aShell-v1.2.1.apk" ashell.apk
-( cd "$TMP" && sha256sum *.apk ) | tee "$HERE/apk_checksums.txt"
+( cd "$TMP" && sha256sum -- *.apk ) | tee "$HERE/apk_checksums.txt"
 log "Compare these hashes with the publisher's release page before trusting them."
 
 log "[2/3] Installing on $SERIAL"

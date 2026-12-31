@@ -10,12 +10,16 @@ def scout_for_port():
     print("[+] JOSIE-CORE: Initiating Ghost Scan...")
     # Using local mDNS to find the random Wireless Debugging port
     try:
-        result = subprocess.check_output("adb mdns services | grep 'adb-tls-connect'", shell=True).decode()
-        # Extract port logic
-        new_port = result.split()[-1].split(':')[-1]
-        return new_port
-    except:
+        result = subprocess.check_output(["adb", "mdns", "services"]).decode()
+    except (subprocess.SubprocessError, OSError):
         return None
+    for line in result.splitlines():
+        if "adb-tls-connect" not in line:
+            continue
+        port = line.split()[-1].rsplit(":", 1)[-1]
+        if port.isdigit():
+            return port
+    return None
 
 def notify_bridge(port):
     try:

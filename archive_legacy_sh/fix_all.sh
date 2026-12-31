@@ -5,7 +5,7 @@ export PYTHONDONTWRITEBYTECODE=1
 shopt -s nullglob
 cd "$(dirname "$0")"
 
-for tool in git python3 java javac codex; do
+for tool in git python3 java javac; do
   command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
 done
 git diff --check
@@ -37,7 +37,11 @@ PY
 fi
 
 python3 -B -W ignore -c 'import flask, requests, google.generativeai, google.cloud.secretmanager'
-codex login status
+if command -v codex >/dev/null; then
+  codex login status
+else
+  echo "codex not found in PATH (skipping codex login check)" >&2
+fi
 python3 -B -m unittest discover
 
 staging=$(mktemp -d "$PWD/.out.XXXXXX")

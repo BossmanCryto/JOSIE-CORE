@@ -22,7 +22,7 @@ ACTIVE_PORT=$(nmap -p 30000-49000 $TARGET_IP --open -Pn | grep "tcp open" -B 1 |
 
 adb kill-server > /dev/null 2>&1
 adb start-server > /dev/null 2>&1
-adb connect $TARGET_IP:$ACTIVE_PORT > /dev/null 2>&1
+adb connect "$TARGET_IP:$ACTIVE_PORT" > /dev/null 2>&1
 
 # Enforce Sovereignty
 if adb devices | grep -q "$TARGET_IP"; then
@@ -33,7 +33,7 @@ if adb devices | grep -q "$TARGET_IP"; then
 fi
 
 # [3/3] AUTOMATED SYNC
-cd ~/Monolith-Core-Global
+cd ~/Monolith-Core-Global || exit 1
 git add . > /dev/null 2>&1
 git commit -m "Perfect Monolith: Zero-Noise Execution" > /dev/null 2>&1
 git push origin main --force > /dev/null 2>&1

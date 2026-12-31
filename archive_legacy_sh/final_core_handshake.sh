@@ -20,7 +20,7 @@ fi
 # 3. HARDWARE CALIBRATION
 echo "[3/4] Establishing Hardware Bridge on Port $ACTIVE_PORT..."
 adb kill-server && adb start-server
-adb connect $TARGET_IP:$ACTIVE_PORT
+adb connect "$TARGET_IP:$ACTIVE_PORT"
 sleep 2
 
 # Verify and lock 411 DPI
@@ -32,7 +32,7 @@ fi
 
 # 4. GITHUB IMMORTALITY
 echo "[4/4] Syncing Final Build to GitHub..."
-cd ~/Monolith-Core-Global
+cd ~/Monolith-Core-Global || exit 1
 git add .
 git commit -m "Final Monolith Integration: Network, Bridge, and UI Stabilized"
 git push origin main --force
