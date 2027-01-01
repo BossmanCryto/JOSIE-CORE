@@ -10,7 +10,7 @@ FILES=("$SRC_SNAP")
 [ -f "$SRC_DROP" ] && FILES+=("$SRC_DROP")
 [ -f "/home/jose/tmp-drops/manifest.csv" ] && FILES+=("/home/jose/tmp-drops/manifest.csv")
 
-for DEST_HOST in win win-jose; do
+for DEST_HOST in hp15 hp15-jose; do
   ssh "${SSH_OPTS[@]}" "$DEST_HOST" "powershell -NoProfile -Command \"New-Item -ItemType Directory -Force -Path 'Downloads\\josie-sync' | Out-Null; Get-Service sshd,TermService | Select-Object Name,Status\""
   scp "${SSH_OPTS[@]}" "${FILES[@]}" "$DEST_HOST:$DEST_DIR/"
   echo "Synced snapshot + fleet artifacts to $DEST_HOST:$DEST_DIR"
