@@ -42,5 +42,11 @@ Jose's long-term project is a personal, portable and modular assistant: local in
 - [THY SPARK Master Synthesis](https://docs.google.com/document/d/1OlxQ1ZXdSMyayx15Wnq6vx6Gnci2GxpwxjlDKsA5hWE/edit?usp=drivesdk)
 - [Historical josie_hub.py](https://docs.google.com/document/d/1uGofSBkXmQ7-yamaxxnVQ3lFn72vqtCVo3DzB3EXF_w/edit?usp=drivesdk)
 
+## Current repository behavior (source review; deployment not verified)
+- `bridge_agent.py` listens on `127.0.0.1:5000`, requires a nonempty `BRIDGE_TOKEN`, validates the requested ADB port, and only accepts a private or Tailscale IPv4 `TARGET_IP`. Keep the same token in the bridge and `josie_scout.py` environments; never commit it.
+- `josie_scout.py` calls the bridge on localhost and requires `BRIDGE_TOKEN`. Both processes must run on the same host for that loopback connection.
+- `scripts/josie_monolith.sh` requires an explicit private/Tailscale target and ADB port. It changes Android display density and posts notifications; dependency installation and Firecrawl mapping are opt-in.
+- `lib/josie_common.sh` `safe_push` stages only the explicitly named paths and pushes to the explicitly named branch. It does not provide bidirectional repository or device synchronization.
+
 ## Next
 Use this project knowledge as a reference; verify platform support and changes independently. Keep private source materials in their original Drive account and do not automatically upload them to external AI providers.

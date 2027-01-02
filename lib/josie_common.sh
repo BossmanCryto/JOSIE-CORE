@@ -7,12 +7,11 @@ log() { printf '[%s] %s\n' "$(date +%T)" "$*"; }
 die() { log "ERROR: $*"; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "missing command: $1"; }
 require_env() { for v in "$@"; do [ -n "${!v:-}" ] || die "set $v in your environment first"; done; }
-find_adb_port() {
-  nmap -p 30000-49000 "$1" --open -Pn 2>/dev/null | grep -E '^[0-9]+/tcp +open' | head -1 | cut -d/ -f1
-}
 safe_push() {
-  local branch="${2:-main}"
-  git add -A
-  git diff --cached --quiet || git commit -m "$1"
+  if [ "$#" -lt 3 ]; then die "usage: safe_push <message> <branch> <path>..."; fi
+  local message="$1" branch="$2"
+  shift 2
+  git add -- "$@"
+  git diff --cached --quiet || git commit -m "$message"
   git pull --rebase origin "$branch" && git push origin "$branch"
 }
