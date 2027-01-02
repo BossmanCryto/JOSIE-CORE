@@ -1,0 +1,97 @@
+{
+  "status": "passed",
+  "runtime": "PyTorch CPU",
+  "torch": "2.10.0+cpu",
+  "python": "3.13.5",
+  "task": "synthetic next-token prediction on alternating symbol pairs; validation uses eight ordered pairs excluded from training",
+  "pretrained_llm": false,
+  "external_requests": 0,
+  "runs": [
+    {
+      "seed": 0,
+      "steps": 300,
+      "parameters": 9320,
+      "initial_loss": 2.2537682056427,
+      "final_loss": 0.002661086618900299,
+      "validation_accuracy": 1.0,
+      "generation_exact": 1.0,
+      "checks": {
+        "finite_gradients": true,
+        "causal_mask": true,
+        "loss_crosscheck": true,
+        "checkpoint_roundtrip": true,
+        "loss_reduced": true,
+        "validation_accuracy": true,
+        "generation_exact": true
+      },
+      "weights_sha256": "92f0cabf389e8f889779c9e4148a5a5d3e8f56a8576b6819f94f3f859e16a349",
+      "checkpoint_sha256": "6190d50f0c71e071a85c0bbf4bfb9192c0b749656dda0cd2f46ef60be60fde65",
+      "elapsed_seconds": 1.428192643999978
+    },
+    {
+      "seed": 1,
+      "steps": 300,
+      "parameters": 9320,
+      "initial_loss": 2.2021005153656006,
+      "final_loss": 0.0024215809535235167,
+      "validation_accuracy": 1.0,
+      "generation_exact": 1.0,
+      "checks": {
+        "finite_gradients": true,
+        "causal_mask": true,
+        "loss_crosscheck": true,
+        "checkpoint_roundtrip": true,
+        "loss_reduced": true,
+        "validation_accuracy": true,
+        "generation_exact": true
+      },
+      "weights_sha256": "91c30626ef71f27a1c4e9a55736852f316741293b2ba879af106c597cd02ec0b",
+      "checkpoint_sha256": "f6eb234c63731b798b1248a5447c90764817ad4f1a3de853c4d8ba3d6858c84d",
+      "elapsed_seconds": 1.5447483330000296
+    },
+    {
+      "seed": 2,
+      "steps": 300,
+      "parameters": 9320,
+      "initial_loss": 2.2626118659973145,
+      "final_loss": 0.0024003128055483103,
+      "validation_accuracy": 1.0,
+      "generation_exact": 1.0,
+      "checks": {
+        "finite_gradients": true,
+        "causal_mask": true,
+        "loss_crosscheck": true,
+        "checkpoint_roundtrip": true,
+        "loss_reduced": true,
+        "validation_accuracy": true,
+        "generation_exact": true
+      },
+      "weights_sha256": "a3491cb6bfce160ea04241356af5e1b860aa18b4db3c334fc901689e51503d9f",
+      "checkpoint_sha256": "c050b01b9d735779f7fc621bd7a2f9c6933f566313ae6733e6c1354f90b76163",
+      "elapsed_seconds": 1.8469877139999653
+    }
+  ],
+  "replay": {
+    "seed": 0,
+    "steps": 300,
+    "parameters": 9320,
+    "initial_loss": 2.2537682056427,
+    "final_loss": 0.002661086618900299,
+    "validation_accuracy": 1.0,
+    "generation_exact": 1.0,
+    "checks": {
+      "finite_gradients": true,
+      "causal_mask": true,
+      "loss_crosscheck": true,
+      "checkpoint_roundtrip": true,
+      "loss_reduced": true,
+      "validation_accuracy": true,
+      "generation_exact": true
+    },
+    "weights_sha256": "92f0cabf389e8f889779c9e4148a5a5d3e8f56a8576b6819f94f3f859e16a349",
+    "checkpoint_sha256": "6190d50f0c71e071a85c0bbf4bfb9192c0b749656dda0cd2f46ef60be60fde65",
+    "elapsed_seconds": 1.733372503000055
+  },
+  "reproducible": true,
+  "checks_passed": 29
+}
