@@ -58,3 +58,7 @@ jobs:
           print("Static syntax coverage only; device, credentials, providers and live runtime not tested.")
           sys.exit(1 if counts["failed"] or not (counts["python"] + counts["shell"]) else 0)
           PY
+      - name: Run dependency-free unit tests
+        run: python -B -m unittest discover -v
+      - name: Run mocked device-script checks
+        run: bash test_josie_monolith.sh

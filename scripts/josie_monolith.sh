@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Consolidated replacement for josie_omnibus / josie_perfect / monolith_engine / final_core_handshake.
-# Required env: TARGET_IP
-# Optional env: ADB_PORT, DPI (default 411), INSTALL_DEPS=1, DO_PUSH=1, FIRECRAWL_API_KEY, GEMINI_API_KEY
-# Usage: ./josie_monolith.sh TARGET_IP [ADB_PORT] [DPI] [INSTALL_DEPS=1] [DO_PUSH=1]
+# Required: TARGET_IP and ADB_PORT (environment or first two arguments)
+# Optional: DPI (default 411), INSTALL_DEPS=0, RUN_FIRECRAWL=1, FIRECRAWL_API_KEY
+# Usage: ./josie_monolith.sh TARGET_IP ADB_PORT [DPI]
 
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
@@ -16,125 +16,133 @@ die() { log "ERROR: $*"; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "missing command: $1"; }
 require_env() { for v in "$@"; do [ -n "${!v:-}" ] || die "set $v in your environment first"; done; }
 
-TARGET_IP="${1:-}"
-: "${TARGET_IP:?Usage: ./josie_monolith.sh TARGET_IP [ADB_PORT] [DPI] [INSTALL_DEPS=1] [DO_PUSH=1]}"
+TARGET_IP="${1:-${TARGET_IP:-}}"
+: "${TARGET_IP:?Usage: ./josie_monolith.sh TARGET_IP ADB_PORT [DPI]}"
 
-ADB_PORT="${2:-}"
-DPI="${3:-411}"
-INSTALL_DEPS="${INSTALL_DEPS:-1}"
-DO_PUSH="${DO_PUSH:-1}"
+ADB_PORT="${2:-${ADB_PORT:-}}"
+: "${ADB_PORT:?Set the Wireless debugging port shown on the device.}"
+DPI="${3:-${DPI:-411}}"
+INSTALL_DEPS="${INSTALL_DEPS:-0}"
+RUN_FIRECRAWL="${RUN_FIRECRAWL:-0}"
+
+require_private_ipv4() {
+    local ip="$1" a b c d octet
+    [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || die "TARGET_IP must be a private or Tailscale IPv4 address"
+    IFS=. read -r a b c d <<<"$ip"
+    for octet in "$a" "$b" "$c" "$d"; do
+        (( 10#$octet <= 255 )) || die "TARGET_IP is not a valid IPv4 address"
+    done
+    a=$((10#$a))
+    b=$((10#$b))
+    if ! (( a == 10 || a == 127 || (a == 192 && b == 168) || (a == 172 && b >= 16 && b <= 31) || (a == 100 && b >= 64 && b <= 127) )); then
+        die "TARGET_IP must be in a private or Tailscale network"
+    fi
+}
+
+require_private_ipv4 "$TARGET_IP"
+[[ "$ADB_PORT" =~ ^[0-9]{1,5}$ ]] && (( 10#$ADB_PORT >= 1 && 10#$ADB_PORT <= 65535 )) ||
+    die "ADB_PORT must be an integer from 1 to 65535"
+[[ "$DPI" =~ ^[0-9]{3,4}$ ]] && (( 10#$DPI >= 120 && 10#$DPI <= 1000 )) ||
+    die "DPI must be an integer from 120 to 1000"
+[[ "$INSTALL_DEPS" == "0" || "$INSTALL_DEPS" == "1" ]] ||
+    die "INSTALL_DEPS must be 0 or 1"
+[[ "$RUN_FIRECRAWL" == "0" || "$RUN_FIRECRAWL" == "1" ]] ||
+    die "RUN_FIRECRAWL must be 0 or 1"
+if [ "$RUN_FIRECRAWL" = "1" ] && [ -z "${FIRECRAWL_API_KEY:-}" ]; then
+    die "Set FIRECRAWL_API_KEY to enable Firecrawl mapping"
+fi
 
 log "[1/7] ENVIRONMENT & DEPENDENCY CHECK..."
-# Validate TARGET_IP
-require_env TARGET_IP
 
-# Firecrawl API Key - conditional installation
-if [ -n "${FIRECRAWL_API_KEY:-}" ]; then
-    log "[OK] FIRECRAWL_API_KEY present - will install firecrawl-py"
-    INSTALL_FIRECRAWL=1
+if [ "$RUN_FIRECRAWL" = "1" ]; then
+    log "[OK] Firecrawl mapping explicitly enabled"
 else
-    log "[WARN] FIRECRAWL_API_KEY not set - skipping firecrawl installation"
-    INSTALL_FIRECRAWL=0
-fi
-
-# Gemini API Key - for AI features
-if [ -n "${GEMINI_API_KEY:-}" ]; then
-    log "[OK] GEMINI_API_KEY present - AI features enabled"
-else
-    log "[WARN] GEMINI_API_KEY not set - AI features disabled"
-fi
-
-# GitHub Token - for repo operations
-if [ -n "${GITHUB_TOKEN:-}" ]; then
-    log "[OK] GITHUB_TOKEN present - git operations enabled"
-else
-    log "[WARN] GITHUB_TOKEN not set - some git operations may fail"
+    log "[SKIP] Firecrawl mapping is opt-in (RUN_FIRECRAWL=0)"
 fi
 
 log "[2/7] INSTALLING DEPENDENCIES..."
 if [ "${INSTALL_DEPS:-0}" = "1" ]; then
     log "Installing core dependencies"
-    if ! $SUDO apt-get update -y || ! $SUDO apt-get install -y nmap adb git gh python3-pip; then
-        die "apt failed"
+    if command -v pkg >/dev/null 2>&1; then
+        pkg install -y android-tools python
+    elif command -v apt-get >/dev/null 2>&1; then
+        if [ "$(id -u)" -eq 0 ]; then
+            apt-get update -y && apt-get install -y adb python3-pip
+        elif command -v sudo >/dev/null 2>&1; then
+            sudo apt-get update -y && sudo apt-get install -y adb python3-pip
+        else
+            die "sudo is required to install dependencies with apt"
+        fi
+    else
+        die "No supported package manager found; install adb and Python manually"
     fi
     
-    # Install firecrawl if key available and requested
-    if [ "${INSTALL_FIRECRAWL:-0}" = "1" ]; then
-        log "Installing firecrawl-py and google-generativeai"
-        pip3 install --break-system-packages -q firecrawl-py google-generativeai 2>/dev/null && \
-            log "[OK] firecrawl-py and google-generativeai installed" || \
-            log "[WARN] firecrawl installation failed"
+    if [ "$RUN_FIRECRAWL" = "1" ]; then
+        log "Installing optional Firecrawl dependencies"
+        if command -v pkg >/dev/null 2>&1; then
+            python3 -m pip install -q firecrawl-py
+        else
+            python3 -m pip install --break-system-packages -q firecrawl-py
+        fi
     fi
     
     log "Dependencies installed"
 else
-    log "[SKIP] Dependency installation skipped (INSTALL_DEPS=0)"
+    log "[SKIP] Dependency installation is opt-in (INSTALL_DEPS=0)"
 fi
 
 log "[3/7] ADB BRIDGE ESTABLISHMENT..."
-# ADB port configuration
-PORT="${ADB_PORT:-}"
-if [ -z "$PORT" ]; then
-    log "Scanning $TARGET_IP for Wireless Debugging port"
-    # Use the find_adb_port function from josie_common.sh
-    PORT="$(find_adb_port "$TARGET_IP")"
-fi
-[ -n "$PORT" ] || die "no ADB port found; set ADB_PORT"
-log "Using ADB port: $PORT"
+need adb
+need python3
+PORT="$ADB_PORT"
+SERIAL="$TARGET_IP:$PORT"
+log "Using explicitly supplied ADB endpoint: $SERIAL"
 
 adb start-server >/dev/null 2>&1
-sleep 2
-adb connect "$TARGET_IP:$PORT"
-sleep 2
-
-if ! adb devices | grep -q "$TARGET_IP:$PORT"; then
-    log "[WARN] ADB connection to $TARGET_IP:$PORT failed - trying :42015"
-    PORT="42015"
-    adb connect "$TARGET_IP:$PORT"
-    sleep 2
-fi
-
-if adb devices | grep -q "$TARGET_IP:$PORT"; then
-    log "[OK] ADB connected to $TARGET_IP:$PORT"
-else
-    die "ADB connection failed - cannot proceed"
-fi
+adb connect "$SERIAL" || die "ADB connection failed - check Wireless debugging and ADB_PORT"
+adb devices | awk -v serial="$SERIAL" '$1 == serial && $2 == "device" { found = 1 } END { exit !found }' ||
+    die "ADB did not report $SERIAL as an authorized device"
 
 log "[4/7] HARDWARE CALIBRATION & DPI SETTING..."
 # Set the display density/DPI on the device
-adb shell "wm density $DPI; settings put secure display_density_forced $DPI" >/dev/null 2>&1
-adb shell "cmd notification post -t 'JOSIE-CORE' 'Calibrated' 'DPI set to $DPI'" >/dev/null 2>&1
+adb -s "$SERIAL" shell wm density "$DPI" >/dev/null
+adb -s "$SERIAL" shell settings put secure display_density_forced "$DPI" >/dev/null
+adb -s "$SERIAL" shell cmd notification post -t JOSIE-CORE Calibrated "DPI set to $DPI" >/dev/null
 log "[OK] Device calibrated at $DPI DPI"
 
-log "[5/7] FIRECRAWL WEB MAPPING (if key available)..."
-if [ "${INSTALL_FIRECRAWL:-0}" = "1" ]; then
+log "[5/7] OPTIONAL FIRECRAWL WEB MAPPING..."
+if [ "$RUN_FIRECRAWL" = "1" ]; then
     log "Mapping OpenWebUI explore links with Firecrawl..."
-    python3 -c "
+    if ! python3 - <<'PY'
 import os
-from firecrawl import FirecrawlApp
+import sys
+
 try:
+    from firecrawl import FirecrawlApp
     app = FirecrawlApp(api_key=os.environ['FIRECRAWL_API_KEY'])
     map_result = app.map_url('https://openwebui.com/explore')
-    num_links = len(map_result.get('links', []))
-    log f'[FIRECRAWL] Found {num_links} automation paths'
-    
-    # Extract key endpoints
+    links = map_result.get('links', []) if isinstance(map_result, dict) else getattr(map_result, 'links', [])
+    print(f'[FIRECRAWL] Found {len(links)} automation paths')
     important_endpoints = []
-    for link in map_result.get('links', []):
+    for link in links:
         href = link.get('href', '')
         if href and ('/chat' in href or '/api' in href or 'explore' in href or '/u' in href):
             important_endpoints.append(href)
-    log f'[FIRECRAWL] Key endpoints: {important_endpoints}'
-except Exception as e:
-    log f'[FIRECRAWL] Error: {type(e).__name__}: {e}'
-"
+    print(f'[FIRECRAWL] Key endpoints: {important_endpoints}')
+except Exception as error:
+    print(f'[FIRECRAWL] Mapping failed: {type(error).__name__}', file=sys.stderr)
+    raise SystemExit(1)
+PY
+    then
+        log "[WARN] Optional Firecrawl mapping failed; continuing with device setup."
+    fi
 else
-    log "[SKIP] FIRECRAWL_API_KEY not set - skipping web mapping"
+    log "[SKIP] Firecrawl mapping not requested"
 fi
 
 log "[6/7] HARDWARE HANDSHAKE & NOTIFICATION..."
 # Post final confirmation to the device
-adb shell "cmd notification post -t 'JOSIE-CORE' 'Monolith Complete' 'Calibrated at $DPI DPI, Firecrawl: ${INSTALL_FIRECRAWL:-0} maps'" >/dev/null 2>&1
+adb -s "$SERIAL" shell cmd notification post -t JOSIE-CORE Monolith-Complete "Calibrated at $DPI DPI" >/dev/null
 log "[OK] Hardware calibration and notification sent"
 
 log "[7/7] SUMMARY & EXIT..."
@@ -143,8 +151,6 @@ log "JOSIE-MONOLITH COMPLETE"
 log "  TARGET_IP:    $TARGET_IP"
 log "  ADB_PORT:     $PORT"
 log "  DPI:          $DPI"
-log "  FIRECRAWL:    ${INSTALL_FIRECRAWL:-0} (installed)"
-log "  GEMINI_API:   ${GEMINI_API_KEY:+set} $(echo ${GEMINI_API_KEY:-} | cut -c1-8)..."
-log "  GITHUB_TOKEN: ${GITHUB_TOKEN:+set} (*** masked)"
+log "  FIRECRAWL:    $RUN_FIRECRAWL (requested)"
 log "=============================================================="
-log "All operations completed successfully"
+log "ADB device operations completed successfully"
